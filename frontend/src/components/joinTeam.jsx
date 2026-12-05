@@ -1,12 +1,9 @@
-import { apiFetch, getToken } from '../apiFetch';
-import { API_BASE_URL } from '../config';
 import { useState, useEffect } from 'react';
 import "../style/joinTeam.css";
 
 const JoinTeam = () => {
   const [teamMembers, setTeamMembers] = useState([]);
-  const [teamInput, setTeamInput] = useState('');
-  const [myTeamCode, setMyTeamCode] = useState(null);
+  const [emailInput, setEmailInput] = useState('');
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(true);
   const [joining, setJoining] = useState(false);
@@ -14,9 +11,9 @@ const JoinTeam = () => {
   const fetchTeamMembers = async () => {
     try {
       setLoading(true);
-      const token = getToken();
+      const token = localStorage.getItem('token');
 
-      const response = await apiFetch(`${API_BASE_URL}/get-team`, {
+      const response = await fetch(`http://localhost:8000/get-team`, {
         method: 'GET',
         headers: {
           'Content-Type': 'application/json',
@@ -39,10 +36,6 @@ const JoinTeam = () => {
 
       const data = await response.json();
       setTeamMembers(Array.isArray(data) ? data : [data]);
-      const codeResponse = await apiFetch(`${API_BASE_URL}/my-team-code`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (codeResponse.ok) setMyTeamCode((await codeResponse.json()).invite_code);
       setError(null);
     } catch (err) {
       setError(err.message || "Đã xảy ra lỗi khi lấy dữ liệu.");
@@ -57,22 +50,22 @@ const JoinTeam = () => {
 
   const handleJoinTeam = async (e) => {
     e.preventDefault();
-    if (!teamInput.trim()) {
-      alert("Vui lòng nhập mã đội!");
+    if (!emailInput.trim()) {
+      alert("Vui lòng nhập email của người chơi!");
       return;
     }
 
     try {
       setJoining(true);
-      const token = getToken();
+      const token = localStorage.getItem('token');
 
-      const response = await apiFetch(`${API_BASE_URL}/join-team`, {
+      const response = await fetch(`http://localhost:8000/join-team`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${token}`,
         },
-        body: JSON.stringify({ invite_code: teamInput.trim() }),
+        body: JSON.stringify({ email: emailInput.trim() }),
       });
 
       const data = await response.json();
@@ -82,7 +75,7 @@ const JoinTeam = () => {
       }
 
       alert("Tham gia team thành công!");
-      setTeamInput('');
+      setEmailInput('');
       fetchTeamMembers();
     } catch (err) {
       alert(`Lỗi: ${err.message}`);
@@ -97,18 +90,17 @@ const JoinTeam = () => {
         <div className="join-title-group">
           <h2>Đội Ngũ Luyện Tập (Team Roster)</h2>
           <p>Mời đồng đội cùng tham gia Guild để cùng hợp sức đánh Boss và tăng sức mạnh!</p>
-          {myTeamCode != null && <p>Mã mời đội của bạn: <strong>{myTeamCode}</strong></p>}
         </div>
 
         <form className="join-form" onSubmit={handleJoinTeam}>
           <div className="join-input-box">
-            <span className="join-input-icon">#</span>
+            <span className="join-input-icon">✉️</span>
             <input
-              type="text"
+              type="email"
               className="join-input"
-              placeholder="Nhập mã mời đội để gia nhập..."
-              value={teamInput}
-              onChange={(e) => setTeamInput(e.target.value)}
+              placeholder="Nhập email đồng đội để gia nhập..."
+              value={emailInput}
+              onChange={(e) => setEmailInput(e.target.value)}
             />
           </div>
           <button type="submit" className="join-btn" disabled={joining}>
@@ -130,7 +122,7 @@ const JoinTeam = () => {
         <div className="team-empty-state">
           <div className="team-empty-icon">👥</div>
           <h3>Chưa có thành viên nào trong team</h3>
-          <p>Nhập mã đội ở trên để xây dựng Guild ngay!</p>
+          <p>Nhập email người chơi ở trên để xây dựng Guild ngay!</p>
         </div>
       ) : (
         <div className="team-container">
@@ -142,10 +134,49 @@ const JoinTeam = () => {
               
               <div className="profile-info">
                 <div className="profile-header-meta">
-                  <h4 className="member-name">{member.nickname || 'Chiến Binh'}</h4>
+                  <h4 className="member-name">{member.name || 'Chiến Binh'}</h4>
                   <span className="member-goal-tag">🎯 {member.goal || 'Tập luyện'}</span>
                 </div>
 
+                <div className="profile-details-grid">
+                  <div className="profile-detail-column">
+                    <div className="detail-stat-row">
+                      <span className="detail-stat-label">Tuổi:</span>
+                      <span className="detail-stat-val">{member.age || '--'}</span>
+                    </div>
+                    <div className="detail-stat-row">
+                      <span className="detail-stat-label">Giới tính:</span>
+                      <span className="detail-stat-val">{member.gender ? "Nam" : "Nữ"}</span>
+                    </div>
+                    <div className="detail-stat-row">
+                      <span className="detail-stat-label">Chiều cao:</span>
+                      <span className="detail-stat-val">{member.height} cm</span>
+                    </div>
+                    <div className="detail-stat-row">
+                      <span className="detail-stat-label">Cân nặng:</span>
+                      <span className="detail-stat-val">{member.weight} kg</span>
+                    </div>
+                  </div>
+
+                  <div className="profile-detail-column profile-vitals-column">
+                    <div className="detail-stat-row">
+                      <span className="detail-stat-label">Tần suất:</span>
+                      <span className="detail-stat-val highlight-val">{member.activity_frequency} buổi/tuần</span>
+                    </div>
+                    <div className="detail-stat-row">
+                      <span className="detail-stat-label">Chỉ số BMI:</span>
+                      <span className="detail-stat-val">{member.bmi || '--'}</span>
+                    </div>
+                    <div className="detail-stat-row">
+                      <span className="detail-stat-label">Năng lượng TDEE:</span>
+                      <span className="detail-stat-val">{member.tdee ? `${member.tdee} kcal` : '--'}</span>
+                    </div>
+                    <div className="detail-stat-row">
+                      <span className="detail-stat-label">Protein cần nạp:</span>
+                      <span className="detail-stat-val highlight-protein">{member.protein ? `${member.protein}g` : '--'}</span>
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
           ))}

@@ -1,12 +1,10 @@
-import { apiFetch, getToken } from '../apiFetch';
-import { API_BASE_URL } from '../config';
 import { useState } from 'react';
 import '../style/createProfile.css';
 
 const CreateProfile = ({ user, onCreateProfileSuccess }) => {
   const [formData, setFormData] = useState({
-    nickname: '',
-    birth_year: '',
+    name: user?.username || '',
+    age: '',
     gender: '',
     height: '',
     weight: '',
@@ -33,18 +31,18 @@ const CreateProfile = ({ user, onCreateProfileSuccess }) => {
     const payload = {
       ...formData,
       gender: formData.gender === 'true',
-      birth_year: Number(formData.birth_year),
+      age: Number(formData.age),
       height: Number(formData.height),
       weight: Number(formData.weight),
       activity_frequency: Number(formData.activity_frequency)
     };
 
     try {
-      const response = await apiFetch(`${API_BASE_URL}/profiles/create-profile`, {
+      const response = await fetch('http://localhost:8000/profiles/create-profile', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${getToken()}`,
+          'Authorization': `Bearer ${localStorage.getItem('token')}`,
         },
         body: JSON.stringify(payload),
       });
@@ -52,11 +50,6 @@ const CreateProfile = ({ user, onCreateProfileSuccess }) => {
       const data = await response.json();
 
       if (!response.ok) {
-        if (response.status === 409 && onCreateProfileSuccess) {
-          const found = await onCreateProfileSuccess({ existing: true });
-          if (!found) throw new Error('Không thể tải hồ sơ đã có. Vui lòng thử lại sau.');
-          return;
-        }
         if (Array.isArray(data.detail)) {
           throw new Error(data.detail[0].msg || 'Dữ liệu nhập vào không hợp lệ!');
         }
@@ -64,8 +57,7 @@ const CreateProfile = ({ user, onCreateProfileSuccess }) => {
       }
 
       if (onCreateProfileSuccess) {
-        const found = await onCreateProfileSuccess(data);
-        if (!found) throw new Error('Đã lưu nhưng chưa thể tải lại hồ sơ. Vui lòng thử lại sau.');
+        onCreateProfileSuccess(data);
       }
     } catch (err) {
       setError(err.message);
@@ -82,7 +74,8 @@ const CreateProfile = ({ user, onCreateProfileSuccess }) => {
             <span className="create-profile-avatar-emoji">🐉</span>
           </div>
           <div className="create-profile-user-stats-summary">
-            <h3 className="create-profile-user-display-name">Chiến binh VitaLab</h3>
+            <h3 className="create-profile-user-display-name">{user?.username || 'Warrior One'}</h3>
+            <p className="create-profile-user-subtext">@{user?.email || 'user'} • Level 1 Warrior</p>
 
             <div className="create-profile-stat-row">
               <span className="create-profile-stat-icon">❤️</span>
@@ -119,27 +112,26 @@ const CreateProfile = ({ user, onCreateProfileSuccess }) => {
 
           <form onSubmit={handleSubmit} className="create-profile-profile-inputs-form">
             <div className="create-profile-form-group">
-              <label>Biệt danh (Nickname)</label>
+              <label>Tên hiển thị (Display Name)</label>
               <input
                 type="text"
-                name="nickname"
-                value={formData.nickname}
+                name="name"
+                value={formData.name}
                 onChange={handleInputChange}
-                placeholder="Nhập biệt danh, không dùng tên thật"
-                maxLength={32}
+                placeholder="Nhập tên hiển thị"
                 required
               />
             </div>
 
             <div className="create-profile-form-row-2">
               <div className="create-profile-form-group">
-                  <label>Năm sinh</label>
+                <label>Tuổi (Age)</label>
                 <input
                   type="number"
-                  name="birth_year"
-                  value={formData.birth_year}
+                  name="age"
+                  value={formData.age}
                   onChange={handleInputChange}
-                  placeholder="Ví dụ: 2000"
+                  placeholder="Tuổi"
                   required
                 />
               </div>

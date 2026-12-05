@@ -1,5 +1,5 @@
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel
 
 class logIn(BaseModel):
-    email: EmailStr
-    password: str = Field(..., min_length=1, max_length=256)
+    email : str
+    password : str

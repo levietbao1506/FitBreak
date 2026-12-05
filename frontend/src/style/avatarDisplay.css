@@ -8,8 +8,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background-color: #f1f5f9;
-  border: 1px solid #bae6fd;
+  background-color: #1a1e33;
+  border: 1px solid rgba(139, 92, 246, 0.35);
   box-sizing: border-box;
 }
 

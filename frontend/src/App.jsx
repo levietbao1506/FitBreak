@@ -1,139 +1,73 @@
-import { useState, useEffect, Suspense, lazy } from 'react';
-import { apiFetch, clearSession, getToken, saveToken } from './apiFetch';
-import { API_BASE_URL } from './config';
-import PatientHeader from './components/patientHeader';
+import { useState, useEffect } from 'react';
+import Header from './components/header';
 import ProfileBanner from './components/profileBanner';
 import LogIn from "./components/logIn";
 import SignUp from "./components/signUp";
 import UpdateProfile from './components/updateProfile';
 import CreateProfile from "./components/createProfile";
+import FoodSuggest from "./components/foodSuggest";
+import TimeSelector from "./components/timeSelector";
+import JoinTeam from "./components/joinTeam";
 import TaskBoard from "./components/taskBoard";
-import OnboardingTour from './components/onboardingTour';
+import Shop from './components/shop';
 import './App.css';
-
-const ClinicalNutritionModule = lazy(() => import('./components/clinicalNutritionModule'));
-
-const ClinicalRehabSchedule = lazy(() => import('./components/clinicalRehabSchedule'));
-
-const JoinTeam = lazy(() => import('./components/joinTeam'));
-
-const Shop = lazy(() => import('./components/shop'));
-
-const PrivacyCenter = lazy(() => import('./components/PrivacyCenter'));
-
-const TelehealthDoctorChatbot = lazy(() => import('./components/telehealthDoctorChatbot'));
-
-const getScheduleKey = (u) => (u?.id ? `workoutSchedule_${u.id}` : null);
-
-const TABS = new Set(['tasks', 'profile', 'food', 'schedule', 'team', 'shop', 'privacy']);
-const readTab = () => {
-  const value = new URLSearchParams(window.location.search).get('tab');
-  return TABS.has(value) ? value : 'tasks';
-};
-
-const cacheUser = (value) => {
-  if (value?.id) localStorage.setItem('user', JSON.stringify({ id: value.id }));
-};
-
-const loadScheduleForUser = (u) => {
-  const key = getScheduleKey(u);
-  if (!key) return null;
-  try {
-    const saved = localStorage.getItem(key);
-    return saved ? JSON.parse(saved) : null;
-  } catch (e) {
-    console.error("Lỗi parse lịch tập:", e);
-    return null;
-  }
-};
-
-const loadLegacySelectedSlots = () => {
-  try {
-    const slots = JSON.parse(localStorage.getItem('selectedTimeSlots') || '[]');
-    return Array.isArray(slots) ? slots : [];
-  } catch {
-    return [];
-  }
-};
 
 function App() {
   const [currentScreen, setCurrentScreen] = useState('login');
-  const [activeTab, setActiveTab] = useState(readTab);
+  const [activeTab, setActiveTab] = useState('tasks');
   const [user, setUser] = useState(null);
   const [showCreateProfileModal, setShowCreateProfileModal] = useState(false);
-  const [showOnboardingTour, setShowOnboardingTour] = useState(false);
   const [workoutSchedule, setWorkoutSchedule] = useState(null);
-  const [selectedTimeSlots, setSelectedTimeSlots] = useState([]);
-  const [authNotice, setAuthNotice] = useState('');
   const [avatarVersion, setAvatarVersion] = useState(0);
-  const [syncVersion, setSyncVersion] = useState(0);
-  const [appNotice, setAppNotice] = useState('');
-
-  useEffect(() => {
-    const onNavigate = () => setActiveTab(readTab());
-    window.addEventListener('popstate', onNavigate);
-    return () => window.removeEventListener('popstate', onNavigate);
-  }, []);
-
-  const selectTab = (tab) => {
-    if (!TABS.has(tab) || tab === activeTab) return;
-    const url = new URL(window.location.href);
-    if (tab === 'tasks') url.searchParams.delete('tab');
-    else url.searchParams.set('tab', tab);
-    window.history.pushState(null, '', url);
-    setActiveTab(tab);
-  };
 
   const handleAvatarUpdated = () => {
     setAvatarVersion((prev) => prev + 1);
   };
+  const getScheduleKey = (u) => (u?.email ? `workoutSchedule_${u.email}` : null);
 
-  const refreshClosedLoopState = async () => {
-    const token = getToken();
-    if (token) {
-      const updatedProfile = await fetchUserProfile(token);
-      if (updatedProfile) {
-        const newFull = { ...user, ...updatedProfile };
-        setUser(newFull);
-        cacheUser(newFull);
-      }
-    }
-    setSyncVersion((prev) => prev + 1);
-  };
-  const fetchUserProfile = async (token, signal) => {
+  const loadScheduleForUser = (u) => {
+    const key = getScheduleKey(u);
+    if (!key) return null;
     try {
-      const response = await apiFetch(`${API_BASE_URL}/profiles/me`, {
+      const saved = localStorage.getItem(key);
+      return saved ? JSON.parse(saved) : null;
+    } catch (e) {
+      console.error("Lỗi parse lịch tập:", e);
+      return null;
+    }
+  };
+
+  const fetchUserProfileByEmail = async (email, token) => {
+    if (!email || !token) return null;
+    try {
+      const response = await fetch(`http://localhost:8000/profiles/get-profile-by-email/${email}`, {
         method: 'GET',
-        signal,
         headers: {
           'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          'Authorization': `Bearer ${token}`,
         },
       });
 
       if (response.status === 401) {
-        clearSession();
-        setUser(null);
-        setCurrentScreen('login');
-        return undefined;
+        localStorage.removeItem('token');
+        localStorage.removeItem('user');
+        return null;
       }
 
       if (response.ok) {
         return await response.json();
       }
-      const failure = await response.json().catch(() => ({}));
-      setAuthNotice(failure.detail || 'Không thể kiểm tra hồ sơ hiện có. Vui lòng thử lại sau.');
-      return undefined;
+      return null;
     } catch (error) {
-      console.error("Lá»—i khi láº¥y thÃ´ng tin profile:", error);
-      return undefined;
+      console.error("Lỗi khi lấy thông tin profile:", error);
+      return null;
     }
   };
 
   const fetchUserStats = async (token) => {
     if (!token) return null;
     try {
-      const response = await apiFetch(`${API_BASE_URL}/get-stats`, {
+      const response = await fetch(`http://localhost:8000/get-stats`, {
         method: 'GET',
         headers: {
           'Content-Type': 'application/json',
@@ -146,191 +80,132 @@ function App() {
       }
       return null;
     } catch (error) {
-      console.error("Lá»—i khi láº¥y thÃ´ng tin stats:", error);
+      console.error("Lỗi khi lấy thông tin stats:", error);
       return null;
     }
   };
 
-  const saveScheduleToServer = async (schedule, slots, tokenOverride) => {
-    const token = tokenOverride || getToken();
-    if (!token) return false;
-    const response = await apiFetch(`${API_BASE_URL}/user-schedules/me`, {
-      method: 'PUT',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${token}`,
-      },
-      body: JSON.stringify({
-        workout_schedule: schedule || {},
-        selected_time_slots: Array.isArray(slots) ? slots : [],
-      }),
-    });
-    if (!response.ok) {
-      const data = await response.json().catch(() => ({}));
-      throw new Error(data.detail || 'Không thể lưu lịch tập');
-    }
-    return true;
-  };
-
-  const loadScheduleFromServer = async (token, userObj) => {
-    if (!token) return { schedule: null, slots: [] };
-    try {
-      const response = await apiFetch(`${API_BASE_URL}/user-schedules/me`, {
-        headers: { 'Authorization': `Bearer ${token}` },
-      });
-      if (!response.ok) throw new Error('Không thể tải lịch tập');
-      const data = await response.json();
-      let schedule = data.workout_schedule;
-      let slots = data.selected_time_slots || [];
-
-      if (!schedule || Object.keys(schedule).length === 0) {
-        const legacySchedule = loadScheduleForUser(userObj);
-        const legacySlots = loadLegacySelectedSlots();
-        if (legacySchedule) {
-          schedule = legacySchedule;
-          slots = legacySlots;
-          await saveScheduleToServer(schedule, slots, token);
-          const legacyKey = getScheduleKey(userObj);
-          if (legacyKey) localStorage.removeItem(legacyKey);
-          localStorage.removeItem('workoutSchedule');
-          localStorage.removeItem('selectedTimeSlots');
-        }
-      }
-      return {
-        schedule: schedule && Object.keys(schedule).length > 0 ? schedule : null,
-        slots,
-      };
-    } catch (error) {
-      console.error('Lỗi đồng bộ lịch tập:', error);
-      const schedule = loadScheduleForUser(userObj);
-      return { schedule, slots: schedule ? loadLegacySelectedSlots() : [] };
-    }
-  };
-
-  const openSession = async (identity, token, signal) => {
-    const profile = await fetchUserProfile(token, signal);
-    if (profile === undefined || signal?.aborted) return;
-    let stats = null;
-    let savedSchedule = { schedule: null, slots: [] };
-    if (profile) {
-      try {
-        const repair = await apiFetch(`${API_BASE_URL}/profiles/repair-onboarding`, {
-          method: 'POST', signal,
-        });
-        if (!repair.ok) setAppNotice('Hồ sơ đã tải. Chưa thể kiểm tra cấu hình đội và vật phẩm.');
-      } catch {
-        if (!signal?.aborted) setAppNotice('Chưa thể kiểm tra cấu hình đội và vật phẩm.');
-      }
-      const currentToken = getToken();
-      [stats, savedSchedule] = await Promise.all([
-        fetchUserStats(currentToken), loadScheduleFromServer(currentToken, identity),
-      ]);
-    }
-    if (signal?.aborted) return;
-    const fullUserData = { ...identity, ...profile, ...stats, hasProfile: Boolean(profile) };
-    setUser(fullUserData);
-    cacheUser(fullUserData);
-    setWorkoutSchedule(savedSchedule.schedule);
-    setSelectedTimeSlots(savedSchedule.slots);
-    setCurrentScreen('main');
-    setShowCreateProfileModal(!profile);
-    setShowOnboardingTour(Boolean(profile) && !localStorage.getItem('fitbreak_tour_completed'));
-  };
-
   useEffect(() => {
-    const controller = new AbortController();
     const checkUserStatus = async () => {
-      const identity = JSON.parse(localStorage.getItem('user') || 'null');
-      if (!identity?.id) return;
-      const token = getToken() || identity.token || identity.access_token;
-      if (token) saveToken(token);
-      cacheUser(identity);
-      await openSession({ id: identity.id }, token, controller.signal);
+      localStorage.removeItem('workoutSchedule');
+
+      const savedUser = localStorage.getItem('user');
+      const token = localStorage.getItem('token');
+
+      if (token && savedUser) {
+        const parsedUser = JSON.parse(savedUser);
+
+        setWorkoutSchedule(loadScheduleForUser(parsedUser));
+
+        const [profile, stats] = await Promise.all([
+          fetchUserProfileByEmail(parsedUser.email, token),
+          fetchUserStats(token)
+        ]);
+
+        const fullUserData = { ...parsedUser, ...profile, ...stats, hasProfile: !!profile };
+
+        setUser(fullUserData);
+        localStorage.setItem('user', JSON.stringify(fullUserData));
+        setCurrentScreen('main');
+
+        if (!profile) setShowCreateProfileModal(true);
+      }
     };
-    checkUserStatus().catch(() => {
-      if (!controller.signal.aborted) setAuthNotice('Không thể khôi phục phiên. Vui lòng thử đăng nhập lại.');
-    });
-    return () => controller.abort();
-    // The session is loaded once on mount.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+
+    checkUserStatus();
   }, []);
 
   const handleAuthSuccess = async (data, isSignUp = false) => {
-    const token = data?.access_token;
-    if (!token && isSignUp) {
-      setAuthNotice(data?.message || 'Đăng ký thành công. Vui lòng xác nhận email rồi đăng nhập.');
-      setCurrentScreen('login');
+    const token = data?.access_token || data?.token;
+    const userObj = data?.user;
+
+    if (token) localStorage.setItem('token', token);
+
+    setWorkoutSchedule(isSignUp ? null : loadScheduleForUser(userObj));
+
+    setCurrentScreen('main');
+
+    if (isSignUp) {
+      if (userObj) setUser(userObj);
+      setShowCreateProfileModal(true);
       return;
     }
-    if (!token || !data?.user?.id) return;
-    clearSession();
-    saveToken(token);
-    cacheUser(data.user);
-    setAuthNotice('');
-    setAppNotice('');
-    await openSession(data.user, token);
+
+    const [profile, stats] = await Promise.all([
+      fetchUserProfileByEmail(userObj?.email, token),
+      fetchUserStats(token)
+    ]);
+
+    const fullUserData = {
+      ...userObj,
+      ...profile,
+      ...stats,
+      hasProfile: !!profile
+    };
+
+    setUser(fullUserData);
+    localStorage.setItem('user', JSON.stringify(fullUserData));
+
+    if (!profile) {
+      setShowCreateProfileModal(true);
+    } else {
+      setShowCreateProfileModal(false);
+    }
   };
 
-  const handleUpdateProfileSuccess = async (updatedData) => {
-    const token = getToken();
-    const refreshedProfile = await fetchUserProfile(token);
-    const newProfileInfo = refreshedProfile || updatedData?.profile || updatedData?.user || updatedData || {};
-
+  const handleUpdateProfileSuccess = (updatedData) => {
     setUser((prevUser) => {
+      const newProfileInfo = updatedData?.user || updatedData;
       const newUserState = { ...prevUser, ...newProfileInfo };
-      cacheUser(newUserState);
+      localStorage.setItem('user', JSON.stringify(newUserState));
       return newUserState;
     });
   };
 
-  const handleCreateProfileSuccess = async (data) => {
-    const token = getToken();
-    const [profile, stats] = await Promise.all([
-      fetchUserProfile(token),
-      fetchUserStats(token),
-    ]);
-    if (!profile) return false;
-    const updatedUser = { ...user, ...(data?.user || {}), ...profile, ...stats, hasProfile: true };
+  const handleCreateProfileSuccess = (data) => {
+    const updatedUser = { ...user, ...(data?.user || {}), hasProfile: true };
     setUser(updatedUser);
-    cacheUser(updatedUser);
+    localStorage.setItem('user', JSON.stringify(updatedUser));
     setShowCreateProfileModal(false);
-    if (!localStorage.getItem('fitbreak_tour_completed')) setShowOnboardingTour(true);
-    return true;
   };
 
   const handleUpdateCoins = (newCoins) => {
     setUser((prevUser) => {
       const updatedUser = { ...prevUser, coins: newCoins };
-      cacheUser(updatedUser);
+      localStorage.setItem('user', JSON.stringify(updatedUser));
       return updatedUser;
     });
   };
 
   const handleRefreshStats = async () => {
-    const token = getToken();
+    const token = localStorage.getItem('token');
     const stats = await fetchUserStats(token);
     if (!stats) return;
 
     setUser((prevUser) => {
       const updatedUser = { ...prevUser, ...stats };
-      cacheUser(updatedUser);
+      localStorage.setItem('user', JSON.stringify(updatedUser));
       return updatedUser;
     });
   };
 
-  const handleScheduleGenerated = async (newSchedule, slots = selectedTimeSlots) => {
-    if (!await saveScheduleToServer(newSchedule, slots)) throw new Error('Phiên đăng nhập đã hết hạn.');
+  const handleUpdateSchedule = (newSchedule) => {
     setWorkoutSchedule(newSchedule);
-    setSelectedTimeSlots(slots);
-    selectTab('schedule');
+    const key = getScheduleKey(user);
+    if (key) localStorage.setItem(key, JSON.stringify(newSchedule));
   };
 
-  const handleLogout = (notice = '') => {
-    clearSession();
-    setAuthNotice(notice);
-    setAppNotice('');
+  const handleScheduleGenerated = (newSchedule) => {
+    setWorkoutSchedule(newSchedule);
+    const key = getScheduleKey(user);
+    if (key) localStorage.setItem(key, JSON.stringify(newSchedule));
+    setActiveTab('tasks');
+  };
+
+  const handleLogout = () => {
+    localStorage.removeItem('token');
+    localStorage.removeItem('user');
     setWorkoutSchedule(null);
-    setSelectedTimeSlots([]);
     setUser(null);
     setCurrentScreen('login');
   };
@@ -338,48 +213,36 @@ function App() {
   if (currentScreen === 'main') {
     return (
       <div className="app-container">
-        <PatientHeader 
+        <Header 
           user={user} 
           onLogout={handleLogout} 
           activeTab={activeTab} 
-          onSelectTab={selectTab}
-          onOpenTour={() => setShowOnboardingTour(true)}
+          onSelectTab={setActiveTab} 
         />
-        
         <ProfileBanner 
           user={user} 
           teamName={user?.team || 1}
-          token={getToken()}
+          token={localStorage.getItem('token')}
           avatarVersion={avatarVersion}
         />
         
-        {appNotice && <p role="status" className="main-content">{appNotice}</p>}
         <div className="main-content">
-          <Suspense fallback={<p role="status">Đang tải…</p>}>
           {activeTab === 'tasks' && (
             <TaskBoard 
               user={user} 
               scheduleData={workoutSchedule} 
               onUpdateCoins={handleUpdateCoins}
-              selectedTimeSlots={selectedTimeSlots}
+              onUpdateSchedule={handleUpdateSchedule}
             />
           )}
           {activeTab === 'profile' && (
             <UpdateProfile user={user} onUpdateProfileSuccess={handleUpdateProfileSuccess} />
           )}
-          {activeTab === 'food' && (
-            <ClinicalNutritionModule
-              user={user}
-              syncVersion={syncVersion}
-              onHealthModeCleared={refreshClosedLoopState}
-            />
-          )}
+          {activeTab === 'food' && <FoodSuggest />}
           {activeTab === 'schedule' && (
-            <ClinicalRehabSchedule
-              key={`schedule-${syncVersion}`}
+            <TimeSelector 
               scheduleData={workoutSchedule}
-              onScheduleGenerated={handleScheduleGenerated}
-              initialSelectedTimeSlots={selectedTimeSlots}
+              onScheduleGenerated={handleScheduleGenerated} 
             />
           )}
           {activeTab === 'team' && <JoinTeam />}
@@ -391,16 +254,6 @@ function App() {
               onStatsUpdated={handleRefreshStats}
             />
           )}
-          {activeTab === 'privacy' && (
-            <PrivacyCenter
-              onHealthDataCleared={refreshClosedLoopState}
-              onAccountDeleted={() => {
-                handleLogout();
-                selectTab('tasks');
-              }}
-            />
-          )}
-          </Suspense>
         </div>
 
         {showCreateProfileModal && (
@@ -409,17 +262,6 @@ function App() {
             onCreateProfileSuccess={handleCreateProfileSuccess}
           />
         )}
-
-        <OnboardingTour
-          isOpen={showOnboardingTour}
-          onClose={() => setShowOnboardingTour(false)}
-          onNavigateTab={selectTab}
-          activeTab={activeTab}
-        />
-
-        <Suspense fallback={null}>
-          <TelehealthDoctorChatbot user={user} onProfileUpdated={refreshClosedLoopState} />
-        </Suspense>
       </div>
     );
   }
@@ -437,7 +279,6 @@ function App() {
     <LogIn 
       onLoginSuccess={handleAuthSuccess} 
       onGoToSignUp={() => setCurrentScreen('signup')} 
-      notice={authNotice}
     />
   );
 }

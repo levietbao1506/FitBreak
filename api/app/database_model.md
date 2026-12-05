@@ -2,17 +2,15 @@ users
   │
   └── profiles
         │
-        ├── nickname
-        ├── birth_year
+        ├── name
+        ├── age
         ├── gender
         ├── height
         ├── weight
         ├── goal
         ├── bmi
         ├── bmr
-        ├── tdee
-        ├── status_flag
-        └── status_note
+        └── tdee
 
 users
   │

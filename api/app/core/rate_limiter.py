@@ -1,21 +1,11 @@
 import asyncio
 import math
-import os
 import time
-import logging
 from collections import defaultdict
 from typing import Dict, List, Optional
 from fastapi import HTTPException, Request, status
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import JSONResponse
-from app.core.security import IS_PRODUCTION
-
-try:
-    from redis.asyncio import Redis
-except ImportError:  # pragma: no cover - dependency is required in production
-    Redis = None
-
-logger = logging.getLogger(__name__)
 
 
 def get_client_ip(request: Request) -> str:
@@ -23,6 +13,14 @@ def get_client_ip(request: Request) -> str:
     Lấy IP thực tế của client, hỗ trợ trường hợp chạy qua Reverse Proxy hoặc Docker container.
     """
     # X-Forwarded-For: <client>, <proxy1>, <proxy2>
+    forwarded = request.headers.get("x-forwarded-for")
+    if forwarded:
+        return forwarded.split(",")[0].strip()
+
+    real_ip = request.headers.get("x-real-ip")
+    if real_ip:
+        return real_ip.strip()
+
     if request.client and request.client.host:
         return request.client.host
 
@@ -38,26 +36,6 @@ class SlidingWindowLimiter:
         self._records: Dict[str, List[float]] = defaultdict(list)
         self._lock = asyncio.Lock()
         self._last_cleanup = time.time()
-        redis_url = os.getenv("REDIS_URL", "").strip()
-        self._redis = Redis.from_url(redis_url, decode_responses=True, socket_timeout=1, socket_connect_timeout=1) if redis_url and Redis else None
-
-    _REDIS_SCRIPT = """
-local key = KEYS[1]
-local now = tonumber(ARGV[1])
-local window_start = tonumber(ARGV[2])
-local limit = tonumber(ARGV[3])
-local ttl = tonumber(ARGV[4])
-local member = ARGV[5]
-redis.call('ZREMRANGEBYSCORE', key, '-inf', window_start)
-local count = redis.call('ZCARD', key)
-if count >= limit then
-  local oldest = redis.call('ZRANGE', key, 0, 0, 'WITHSCORES')
-  return {0, oldest[2] or now}
-end
-redis.call('ZADD', key, now, member)
-redis.call('EXPIRE', key, ttl)
-return {1, now}
-"""
 
     async def is_allowed(self, key: str, max_requests: int, window_seconds: int) -> tuple[bool, int]:
         """
@@ -66,28 +44,6 @@ return {1, now}
         """
         now = time.time()
         window_start = now - window_seconds
-
-        if self._redis is not None:
-            try:
-                member = f"{now:.6f}:{id(asyncio.current_task())}"
-                allowed, oldest = await self._redis.eval(
-                    self._REDIS_SCRIPT,
-                    1,
-                    f"fitbreak:rate-limit:{key}",
-                    now,
-                    window_start,
-                    max_requests,
-                    window_seconds + 1,
-                    member,
-                )
-                if int(allowed) == 1:
-                    return True, 0
-                retry_after = max(1, math.ceil(window_seconds - (now - float(oldest))))
-                return False, retry_after
-            except Exception:
-                logger.warning("Redis rate limiter unavailable")
-        if IS_PRODUCTION:
-            raise HTTPException(status_code=503, detail="Dịch vụ giới hạn yêu cầu tạm thời không khả dụng.")
 
         async with self._lock:
             # Dọn dẹp định kỳ mỗi 5 phút để tránh rò rỉ bộ nhớ
@@ -162,7 +118,7 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         super().__init__(app)
         self.max_requests = max_requests
         self.window_seconds = window_seconds
-        self.exempt_paths = {"/docs", "/redoc", "/openapi.json", "/api/health", "/health", "/ping", "/ready"}
+        self.exempt_paths = {"/docs", "/redoc", "/openapi.json", "/api/health"}
 
     async def dispatch(self, request: Request, call_next):
         # Bỏ qua các endpoint không cần giới hạn
@@ -172,10 +128,7 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         client_ip = get_client_ip(request)
         key = f"global:{client_ip}"
 
-        try:
-            allowed, retry_after = await _limiter.is_allowed(key, self.max_requests, self.window_seconds)
-        except HTTPException as exc:
-            return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail})
+        allowed, retry_after = await _limiter.is_allowed(key, self.max_requests, self.window_seconds)
         if not allowed:
             return JSONResponse(
                 status_code=status.HTTP_429_TOO_MANY_REQUESTS,

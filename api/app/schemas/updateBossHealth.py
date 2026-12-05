@@ -1,5 +1,5 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
 class updateBossHealth(BaseModel):
-    team: int = Field(..., ge=1)
-    damage: int = Field(..., ge=0, le=1000)
+    team : int
+    damage : int

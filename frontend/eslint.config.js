@@ -5,7 +5,7 @@ import reactRefresh from 'eslint-plugin-react-refresh'
 import { defineConfig, globalIgnores } from 'eslint/config'
 
 export default defineConfig([
-  globalIgnores(['dist', 'scr']),
+  globalIgnores(['dist']),
   {
     files: ['**/*.{js,jsx}'],
     extends: [
@@ -16,18 +16,6 @@ export default defineConfig([
     languageOptions: {
       globals: globals.browser,
       parserOptions: { ecmaFeatures: { jsx: true } },
-    },
-    rules: {
-      // React 19 no longer requires the React identifier in JSX files. Keep
-      // legacy imports harmless while components are migrated incrementally.
-      'no-unused-vars': ['error', {
-        varsIgnorePattern: '^React$',
-        argsIgnorePattern: '^(_|user$|activeTab$)',
-        caughtErrorsIgnorePattern: '^e$',
-      }],
-      'no-empty': ['error', { allowEmptyCatch: true }],
-      // Data-fetching effects intentionally update loading/data state.
-      'react-hooks/set-state-in-effect': 'off',
     },
   },
 ])

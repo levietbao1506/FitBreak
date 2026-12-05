@@ -1,5 +1,5 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
 class defeatBoss(BaseModel):
-    boss_id: int = Field(..., ge=1)
-    team: int = Field(..., ge=1)
+    boss_id : int
+    team : int

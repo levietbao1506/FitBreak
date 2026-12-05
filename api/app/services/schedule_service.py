@@ -2,52 +2,19 @@ from pathlib import Path
 import random
 import pandas as pd
 from app.core.exceptions import InvalidSchedule
-from app.services.safety_guardrail import check_exercise_data_sufficiency
 
 DATA_PATH = Path(__file__).resolve().parents[1] / "core" / "dataset" / "Exercise_Database.csv"
 DF_EXERCISES_CACHE = pd.read_csv(DATA_PATH)
 
-REQUIRED_EXERCISE_COLUMNS = {
-    "type",
-    "exercise",
-    "level of physical activity",
-    "time_need",
-    "body_part",
-    "limitation_type",
-    "source_citation",
-}
-missing_exercise_columns = REQUIRED_EXERCISE_COLUMNS.difference(DF_EXERCISES_CACHE.columns)
-if missing_exercise_columns:
-    raise RuntimeError(
-        "Exercise_Database.csv thiếu các cột bắt buộc: "
-        + ", ".join(sorted(missing_exercise_columns))
-    )
-
-# Chuẩn hóa metadata nguồn ngay khi nạp để API luôn trả chuỗi JSON hợp lệ,
-# không làm rơi source_citation hoặc phát sinh NaN ở frontend.
-for metadata_column in ("limitation_type", "source_citation"):
-    DF_EXERCISES_CACHE[metadata_column] = (
-        DF_EXERCISES_CACHE[metadata_column].fillna("").astype(str).str.strip()
-    )
-DF_EXERCISES_CACHE["valid_period"] = ""
-DF_EXERCISES_CACHE["source_verification_status"] = "UNVERIFIED_ROW"
-
 
 def filter_exercises(user_information: dict) -> pd.DataFrame:
-    """Lọc danh sách bài tập theo level thể chất của user ('heavy', 'medium', 'light')."""
-    raw_lv = user_information.get("level_of_physical_activity")
-    if isinstance(raw_lv, str):
-        target_lv = raw_lv.strip().lower()
-    else:
-        lv_mapping = {0: "heavy", 1: "medium", 2: "light"}
-        target_lv = lv_mapping.get(raw_lv, "medium")
-
-    matched = DF_EXERCISES_CACHE[
-        DF_EXERCISES_CACHE["level of physical activity"].str.lower() == target_lv
+    """Lọc danh sách bài tập theo level thể chất của user."""
+    lv_mapping = {0: "heavy", 1: "medium", 2: "light"}
+    exercise_lv_vn = user_information.get("level_of_physical_activity")
+    exercise_lv_en = lv_mapping.get(exercise_lv_vn, "medium")
+    return DF_EXERCISES_CACHE[
+        DF_EXERCISES_CACHE["level of physical activity"] == exercise_lv_en
     ]
-    if matched.empty:
-        return DF_EXERCISES_CACHE[DF_EXERCISES_CACHE["level of physical activity"] == "medium"]
-    return matched
 
 
 def get_min_duration(aim: int, block_type: str, user_lv: int) -> int:
@@ -64,8 +31,8 @@ def get_min_duration(aim: int, block_type: str, user_lv: int) -> int:
 
 
 def select_exercises_knapsack(
-    available_df: pd.DataFrame,
-    budget: int,
+    available_df: pd.DataFrame, 
+    budget: int, 
     min_required: int
 ) -> tuple[list[dict], int]:
     """
@@ -123,10 +90,10 @@ def select_exercises_knapsack(
 
 
 def pick_block_with_recovery(
-    aim: int,
-    prev_type: str | None,
-    res_cnt: int,
-    cardio_cnt: int,
+    aim: int, 
+    prev_type: str | None, 
+    res_cnt: int, 
+    cardio_cnt: int, 
     pilate_cnt: int,
     budget: int,
     user_lv: int
@@ -178,89 +145,20 @@ def pick_block_with_recovery(
 
 async def schedule_maker(user_information: dict) -> dict:
     aim = user_information.get("aim", 0)
-    raw_lv = user_information.get("level_of_physical_activity")
-    if isinstance(raw_lv, str):
-        str_to_int = {"heavy": 0, "medium": 1, "light": 2}
-        user_lv = str_to_int.get(raw_lv.lower(), 1)
-    else:
-        user_lv = raw_lv if raw_lv in [0, 1, 2] else 1
-
+    user_lv = user_information.get("level_of_physical_activity", 1)
     timetable = user_information.get("timetable", {})
     valid_exercises = filter_exercises(user_information)
-
-    total_free_minutes = 0
-    for raw_slots in timetable.values() if isinstance(timetable, dict) else []:
-        if isinstance(raw_slots, dict):
-            total_free_minutes += int(
-                raw_slots.get("available_minutes")
-                or raw_slots.get("max_session_minutes")
-                or 0
-            )
-        elif isinstance(raw_slots, list):
-            for slot in raw_slots:
-                if isinstance(slot, dict):
-                    total_free_minutes += int(
-                        slot.get("available_minutes")
-                        or slot.get("max_session_minutes")
-                        or 0
-                    )
-                elif isinstance(slot, (int, float)):
-                    total_free_minutes += int(slot)
-        elif isinstance(raw_slots, (int, float)):
-            total_free_minutes += int(raw_slots)
-
-    sufficiency = check_exercise_data_sufficiency(
-        filtered_exercises_df=valid_exercises,
-        free_minutes_per_week=total_free_minutes,
-    )
-    if not sufficiency["allow_ai_generation"]:
-        return {"guardrail": sufficiency, **sufficiency}
 
     resistance_cnt = cardio_cnt = pilate_cnt = 0
     generated_schedule = {}
     last_trained_type = None
-    total_active_days = 0
 
     for day, raw_slots in timetable.items():
-        # Chuẩn hóa raw_slots thành list các số nguyên (phút)
-        slots = []
-        if isinstance(raw_slots, dict):
-            # Nhận từ frontend dạng {"available_minutes": X, "max_session_minutes": Y}
-            b_max = int(raw_slots.get("max_session_minutes") or 0)
-            b_avail = int(raw_slots.get("available_minutes") or 0)
-            b = max(b_max, min(b_avail, 60))
-            slots = [b] if b > 0 else [0]
-        elif isinstance(raw_slots, list):
-            for s in raw_slots:
-                if isinstance(s, dict):
-                    b_max = int(s.get("max_session_minutes") or 0)
-                    b_avail = int(s.get("available_minutes") or 0)
-                    b = max(b_max, min(b_avail, 60))
-                    slots.append(b)
-                elif isinstance(s, (int, float)):
-                    slots.append(int(s))
-        elif isinstance(raw_slots, (int, float)):
-            slots = [int(raw_slots)]
-        else:
-            slots = [0]
-
-        if any(s >= 20 for s in slots):
-            total_active_days += 1
-
+        slots = raw_slots if isinstance(raw_slots, list) else [raw_slots]
         generated_schedule[day] = []
         today_trained_type = None
 
         for budget in slots:
-            budget = int(budget)
-            if budget <= 0:
-                generated_schedule[day].append({
-                    "day_type": "Rest",
-                    "total_time": 0,
-                    "slot_budget": 0,
-                    "exercises": []
-                })
-                continue
-
             chosen_block = pick_block_with_recovery(
                 aim=aim,
                 prev_type=last_trained_type,
@@ -282,11 +180,11 @@ async def schedule_maker(user_information: dict) -> dict:
 
             # Lấy data theo block
             avail = valid_exercises[valid_exercises["type"] == chosen_block]
-
+            
             # Đối với duy trì (aim=2), nếu là cardio thì chỉ lấy LISS hoặc Walking từ database
             if aim == 2 and chosen_block == "cardio":
                 avail = DF_EXERCISES_CACHE[
-                    (DF_EXERCISES_CACHE["type"] == "cardio") &
+                    (DF_EXERCISES_CACHE["type"] == "cardio") & 
                     (DF_EXERCISES_CACHE["exercise"].isin(["LISS", "Walking"]))
                 ]
 
@@ -301,17 +199,11 @@ async def schedule_maker(user_information: dict) -> dict:
                 elif chosen_block == "pilates":
                     pilate_cnt += 1
 
-                aim_label = "Giảm cân" if aim == 0 else ("Tăng cơ" if aim == 1 else "Duy trì")
-                selection_reason = (
-                    f"Ưu tiên {chosen_block.replace('_', ' ')} ({total_time}/{budget} phút rảnh, "
-                    f"ngưỡng tối thiểu {min_req} phút) theo ràng buộc hồi phục nhóm cơ 24h và mục tiêu {aim_label}."
-                )
                 today_trained_type = chosen_block
                 generated_schedule[day].append({
                     "day_type": chosen_block,
                     "total_time": total_time,
                     "slot_budget": budget,
-                    "selection_reason": selection_reason,
                     "exercises": selected_ex
                 })
             else:
@@ -324,39 +216,21 @@ async def schedule_maker(user_information: dict) -> dict:
 
         last_trained_type = today_trained_type
 
-    # Kiểm tra tính hợp lệ thích ứng theo số ngày hoạt động thực tế
-    total_trained = resistance_cnt + cardio_cnt + pilate_cnt
-    if total_trained == 0 and total_active_days > 0:
+    # Kiểm tra tính hợp lệ tối thiểu theo đúng spec
+    if aim == 0 and (resistance_cnt < 3 or cardio_cnt < 3):
         raise InvalidSchedule(
-            "Thời gian rảnh bạn đã chọn chưa đủ để sắp xếp bài tập (mỗi buổi cần tối thiểu 20-30 phút). Vui lòng chọn thêm khung giờ."
+            f"Mục tiêu Giảm cân cần tối thiểu 3 Kháng lực và 3 Cardio. "
+            f"Hiện có: {resistance_cnt} Kháng lực, {cardio_cnt} Cardio."
         )
-
-    # Nếu người dùng có từ 6 ngày rảnh hợp lệ trở lên, kiểm tra chỉ tiêu tối ưu theo phân phối
-    if total_active_days >= 6:
-        if aim == 0 and (resistance_cnt < 3 or cardio_cnt < 3):
-            if total_trained < 5:
-                raise InvalidSchedule(
-                    f"Mục tiêu Giảm cân cần tối thiểu 3 Kháng lực và 3 Cardio. "
-                    f"Hiện có: {resistance_cnt} Kháng lực, {cardio_cnt} Cardio."
-                )
-        elif aim == 1 and resistance_cnt < 3:
-            if resistance_cnt < 2:
-                raise InvalidSchedule(
-                    f"Mục tiêu Tăng cơ cần tối thiểu 3 Kháng lực. "
-                    f"Hiện có: {resistance_cnt} Kháng lực."
-                )
-        elif aim == 2 and (resistance_cnt < 2 or cardio_cnt < 2 or pilate_cnt < 2):
-            if total_trained < 5:
-                raise InvalidSchedule(
-                    f"Mục tiêu Duy trì cần tối thiểu 2 Kháng lực, 2 Cardio nhẹ, 2 Pilates. "
-                    f"Hiện có: {resistance_cnt} Kháng lực, {cardio_cnt} Cardio, {pilate_cnt} Pilates."
-                )
-    else:
-        # Khi người dùng rảnh từ 3-5 ngày trong tuần
-        if total_trained < min(2, total_active_days):
-            raise InvalidSchedule(
-                "Thời gian rảnh của các buổi chưa đủ để phân bổ bài tập an toàn. "
-                "Vui lòng tăng thời lượng mỗi buổi lên ít nhất 30-45 phút."
-            )
+    elif aim == 1 and resistance_cnt < 3:
+        raise InvalidSchedule(
+            f"Mục tiêu Tăng cơ cần tối thiểu 3 Kháng lực. "
+            f"Hiện có: {resistance_cnt} Kháng lực."
+        )
+    elif aim == 2 and (resistance_cnt < 2 or cardio_cnt < 2 or pilate_cnt < 2):
+        raise InvalidSchedule(
+            f"Mục tiêu Duy trì cần tối thiểu 2 Kháng lực, 2 Cardio nhẹ, 2 Pilates. "
+            f"Hiện có: {resistance_cnt} Kháng lực, {cardio_cnt} Cardio, {pilate_cnt} Pilates."
+        )
 
     return generated_schedule
