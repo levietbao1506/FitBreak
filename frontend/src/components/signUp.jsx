@@ -1,5 +1,3 @@
-import { apiFetch } from '../apiFetch';
-import { API_BASE_URL } from '../config';
 import { useState } from 'react';
 import "../style/signUp.css";
 
@@ -25,9 +23,8 @@ const SignUp = ({ onSignUpSuccess, onGoToLogIn }) => {
     setLoading(true);
 
     try {
-      const response = await apiFetch(`${API_BASE_URL}/register`, {
+      const response = await fetch('http://localhost:8000/register', { 
         method: 'POST',
-        credentials: 'include',
         headers: {
           'Content-Type': 'application/json',
         },
@@ -52,46 +49,41 @@ const SignUp = ({ onSignUpSuccess, onGoToLogIn }) => {
   };
 
   return (
-    <div className="signup-vitalab-signup-page">
-      <div className="signup-vitalab-content-wrapper">
-        <div className="signup-vitalab-logo-section">
-          <div className="signup-badge-hero">
-            <span>🛡️</span>
-            <span>NỀN TẢNG Y TẾ & PHỤC HỒI THỂ LỰC</span>
-          </div>
-          <h1 className="signup-vitalab-logo">
-            Vita<span className="signup-logo-accent">Lab</span>
-          </h1>
+    <div className="signup-fitbreak-signup-page">
+      <div className="signup-fitbreak-content-wrapper">
+        <div className="signup-fitbreak-logo-section">
+          <div className="signup-badge-hero">NEW WARRIOR ENLISTMENT</div>
+          <h1 className="signup-fitbreak-logo">FitBreak</h1>
           <p className="signup-hero-tagline">
-            Giải pháp theo dõi chỉ số sinh hiệu, lịch trình vận động thể chất khoa học và hỗ trợ dinh dưỡng chuẩn y khoa được cá nhân hóa bởi AI.
+            Khởi đầu hành trình gamification thể chất của bạn. Rèn luyện mỗi ngày, nâng cấp nhân vật, và nhận phần thưởng thực tế.
           </p>
           <div className="signup-features-list">
             <div className="signup-feature-item">
-              <span className="signup-feature-icon">🩺</span>
-              <span>Theo dõi chỉ số sinh hiệu (BMI, Huyết áp, SpO2, Đường huyết)</span>
+              <span className="signup-feature-icon">🛡️</span>
+              <span>Tạo nhân vật Avatar pixel art độc bản</span>
             </div>
             <div className="signup-feature-item">
-              <span className="signup-feature-icon">🥗</span>
-              <span>Gợi ý thực đơn tham khảo theo mục tiêu cá nhân</span>
+              <span className="signup-feature-icon">📊</span>
+              <span>Tự động tính BMI, TDEE và chỉ số dinh dưỡng</span>
             </div>
             <div className="signup-feature-item">
-              <span className="signup-feature-icon">🤖</span>
-              <span>Trợ lý tra cứu thông tin sức khỏe hỗ trợ 24/7</span>
+              <span className="signup-feature-icon">🏆</span>
+              <span>Tích lũy tiền vàng sắm vũ khí và giáp trụ</span>
             </div>
           </div>
         </div>
 
         <div className="signup-form-container">
           <div className="signup-form-header">
-            <h2>Tạo Tài Khoản Mới</h2>
-            <p>Bắt đầu hành trình nâng cao và bảo vệ sức khỏe toàn diện ngay hôm nay</p>
+            <h2>Gia Nhập FitBreak</h2>
+            <p>Đăng ký tài khoản miễn phí để khởi tạo chiến binh của bạn</p>
           </div>
 
           <form className="signup-form" onSubmit={handleSubmit}>
             {error && <div className="signup-error-alert">⚠️ {error}</div>}
             
             <div className="signup-form-group">
-              <label htmlFor="email" className="signup-form-label">Email đăng ký</label>
+              <label htmlFor="email" className="signup-form-label">Email</label>
               <input 
                 type="email" 
                 id="email" 
@@ -104,24 +96,21 @@ const SignUp = ({ onSignUpSuccess, onGoToLogIn }) => {
             </div>
 
             <div className="signup-form-group">
-              <label htmlFor="password" className="signup-form-label">Mật khẩu (ít nhất 8 ký tự)</label>
+              <label htmlFor="password" className="signup-form-label">Mật khẩu (Password)</label>
               <input 
                 type="password" 
                 id="password" 
                 className="signup-form-input" 
-                placeholder="••••••••"
+                placeholder="Tối thiểu 6 ký tự"
                 value={formData.password}
                 onChange={handleChange}
-                minLength="8"
-                maxLength="256"
-                autoComplete="new-password"
                 required
               />
             </div>
             
             <div className="signup-form-actions">
               <button type="submit" className="signup-submit-btn" disabled={loading}>
-                {loading ? 'Đang tạo hồ sơ...' : 'Đăng Ký Tài Khoản'}
+                {loading ? 'Đang khởi tạo...' : 'Tạo Tài Khoản'}
               </button>
               
               <div className="signup-divider-row">
@@ -131,7 +120,7 @@ const SignUp = ({ onSignUpSuccess, onGoToLogIn }) => {
               </div>
 
               <button type="button" className="signup-switch-btn" onClick={onGoToLogIn}>
-                Đăng nhập ngay
+                Đăng Nhập Ngay (Log In)
               </button>
             </div>
           </form>

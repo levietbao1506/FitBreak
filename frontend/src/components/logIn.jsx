@@ -1,9 +1,7 @@
-import { apiFetch } from '../apiFetch';
-import { API_BASE_URL } from '../config';
 import { useState } from 'react';
 import "../style/logIn.css";
 
-const LogIn = ({ onLoginSuccess, onGoToSignUp, notice = '' }) => {
+const LogIn = ({ onLoginSuccess, onGoToSignUp }) => {
   const [formData, setFormData] = useState({
     email: '',
     password: ''
@@ -25,7 +23,7 @@ const LogIn = ({ onLoginSuccess, onGoToSignUp, notice = '' }) => {
     setLoading(true);
 
     try {
-      const response = await apiFetch(`${API_BASE_URL}/login`, {
+      const response = await fetch('http://localhost:8000/login', { 
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -52,52 +50,46 @@ const LogIn = ({ onLoginSuccess, onGoToSignUp, notice = '' }) => {
   };
 
   return (
-    <div className="login-vitalab-login-page">
-      <div className="login-vitalab-content-wrapper">
-        <div className="login-vitalab-logo-section">
-          <div className="login-badge-hero">
-            <span>🛡️</span>
-            <span>NỀN TẢNG Y TẾ & PHỤC HỒI THỂ LỰC</span>
-          </div>
-          <h1 className="login-vitalab-logo">
-            Vita<span className="login-logo-accent">Lab</span>
-          </h1>
+    <div className="login-fitbreak-login-page">
+      <div className="login-fitbreak-content-wrapper">
+        <div className="login-fitbreak-logo-section">
+          <div className="login-badge-hero">FITNESS RPG PLATFORM</div>
+          <h1 className="login-fitbreak-logo">FitBreak</h1>
           <p className="login-hero-tagline">
-            Giải pháp theo dõi chỉ số sinh hiệu, lịch trình vận động thể chất khoa học và hỗ trợ dinh dưỡng chuẩn y khoa được cá nhân hóa bởi AI.
+            Biến mỗi đợt nghỉ ngơi thành sức mạnh. Vận động, đánh Boss cùng đồng đội và nâng tầm thể lực mỗi ngày.
           </p>
           <div className="login-features-list">
             <div className="feature-item">
-              <span className="feature-icon">🩺</span>
-              <span>Theo dõi chỉ số sinh hiệu (BMI, Huyết áp, SpO2, Đường huyết)</span>
+              <span className="feature-icon">⚔️</span>
+              <span>Chiến Boss Raid nhận vàng & trang bị</span>
             </div>
             <div className="feature-item">
-              <span className="feature-icon">🥗</span>
-              <span>Gợi ý thực đơn tham khảo theo mục tiêu cá nhân</span>
+              <span className="feature-icon">⏰</span>
+              <span>Đồng hồ Pomodoro nhắc nhở vận động</span>
             </div>
             <div className="feature-item">
-              <span className="feature-icon">🤖</span>
-              <span>Trợ lý tra cứu thông tin sức khỏe hỗ trợ 24/7</span>
+              <span className="feature-icon">🍱</span>
+              <span>Thực đơn dinh dưỡng cá nhân hóa bằng AI</span>
             </div>
           </div>
         </div>
 
         <div className="login-form-container">
           <div className="login-form-header">
-            <h2>Đăng Nhập Hệ Thống</h2>
-            <p>Truy cập ghi chú chỉ số cá nhân và tiếp tục lộ trình chăm sóc sức khỏe của bạn</p>
+            <h2>Chào Mừng Trở Lại!</h2>
+            <p>Đăng nhập vào tài khoản của bạn để tiếp tục chuỗi nhiệm vụ</p>
           </div>
 
           <form className="login-form" onSubmit={handleSubmit}>
-            {notice && <div className="login-success-alert">✅ {notice}</div>}
             {error && <div className="login-error-alert">⚠️ {error}</div>}
             
             <div className="login-form-group">
-              <label htmlFor="email" className="login-form-label">Email tài khoản</label>
+              <label htmlFor="email" className="login-form-label">Email</label>
               <input 
                 type="email" 
                 id="email" 
                 className="login-form-input" 
-                placeholder="bacsi_hoac_benhnhan@example.com"
+                placeholder="tennguoidung@example.com"
                 value={formData.email}
                 onChange={handleChange}
                 required
@@ -105,7 +97,7 @@ const LogIn = ({ onLoginSuccess, onGoToSignUp, notice = '' }) => {
             </div>
 
             <div className="login-form-group">
-              <label htmlFor="password" className="login-form-label">Mật khẩu</label>
+              <label htmlFor="password" className="login-form-label">Mật khẩu (Password)</label>
               <input 
                 type="password" 
                 id="password" 
@@ -119,17 +111,17 @@ const LogIn = ({ onLoginSuccess, onGoToSignUp, notice = '' }) => {
             
             <div className="login-form-actions">
               <button type="submit" className="login-submit-btn" disabled={loading}>
-                {loading ? 'Đang xác thực bảo mật...' : 'Đăng Nhập'}
+                {loading ? 'Đang xác thực...' : 'Đăng Nhập'}
               </button>
               
               <div className="login-divider-row">
                 <span className="divider-line"></span>
-                <span className="divider-text">Chưa có hồ sơ?</span>
+                <span className="divider-text">Chưa có tài khoản?</span>
                 <span className="divider-line"></span>
               </div>
 
               <button type="button" className="login-switch-btn" onClick={onGoToSignUp}>
-                Đăng ký tài khoản mới
+                Tạo tài khoản mới (Sign Up)
               </button>
             </div>
           </form>

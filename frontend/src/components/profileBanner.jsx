@@ -1,28 +1,26 @@
-import { apiFetch, getToken } from '../apiFetch';
-import { API_BASE_URL } from '../config';
 import { useEffect, useState, useCallback, useRef } from 'react';
 import AvatarDisplay from './avatarDisplay';
-import CoinIcon from './CoinIcon';
 import '../style/profileBanner.css';
 
-
+const API_BASE_URL = 'http://localhost:8000';
 
 const ProfileBanner = ({ user, teamName, token: propToken, avatarVersion }) => {
-  const name = user?.nickname || "Chiến binh";
+  const name = user?.name || "Player 1";
+  const email = user?.email || "player1@gmail.com";
   const damage = user?.damage ?? user?.str ?? 1;
   const coins = user?.coins ?? 0;
 
   const activeTeam = user?.team || teamName || 1;
-  const token = propToken || getToken() || user?.token || user?.access_token;
+  const token = propToken || localStorage.getItem('token');
   const userId = user?.id || user?.user_id;
 
   const [equippedUrls, setEquippedUrls] = useState({});
   const [boss, setBoss] = useState({
-    boss_id: 1,
-    boss_name: "Raid Boss Hắc Long",
+    boss_id: null,
+    boss_name: "Loading...",
     health: 100,
     max_health: 100,
-    reward_coins: 25,
+    reward_coins: 10,
     image_url: ""
   });
   const [isHit, setIsHit] = useState(false);
@@ -38,7 +36,7 @@ const ProfileBanner = ({ user, teamName, token: propToken, avatarVersion }) => {
       'Content-Type': 'application/json'
     };
     try {
-      const resBoss = await apiFetch(`${API_BASE_URL}/get-raid-boss/${activeTeam}`, {
+      const resBoss = await fetch(`${API_BASE_URL}/get-raid-boss/${activeTeam}`, {
         headers,
         cache: 'no-store'
       });
@@ -71,7 +69,7 @@ const ProfileBanner = ({ user, teamName, token: propToken, avatarVersion }) => {
       'Content-Type': 'application/json'
     };
     try {
-      const resAvatar = await apiFetch(`${API_BASE_URL}/user/equipped-avatar/${userId}`, {
+      const resAvatar = await fetch(`${API_BASE_URL}/user/equipped-avatar/${userId}`, {
         headers,
         cache: 'no-store'
       });
@@ -138,6 +136,7 @@ const ProfileBanner = ({ user, teamName, token: propToken, avatarVersion }) => {
               <h3>{name}</h3>
               <span className="user-team-badge">Team #{activeTeam}</span>
             </div>
+            <p className="user-email-text">{email}</p>
             <div className="user-stats-text">
               <div className="stat-pill stat-damage">
                 <span className="stat-icon">⚔️</span>
@@ -145,7 +144,7 @@ const ProfileBanner = ({ user, teamName, token: propToken, avatarVersion }) => {
                 <span className="stat-label">DMG</span>
               </div>
               <div className="stat-pill stat-coins">
-                <span className="stat-icon"><CoinIcon size={16} /></span>
+                <span className="stat-icon">🪙</span>
                 <span className="stat-num">{coins.toLocaleString()}</span>
                 <span className="stat-label">Coins</span>
               </div>
@@ -162,7 +161,7 @@ const ProfileBanner = ({ user, teamName, token: propToken, avatarVersion }) => {
           <div className="boss-details">
             <div className="boss-header">
               <span className="boss-title">{boss.boss_name}</span>
-              <span className="boss-reward"><CoinIcon size={14} /> +{boss.reward_coins} Coins</span>
+              <span className="boss-reward">🪙 +{boss.reward_coins} Coins</span>
             </div>
 
             <div className="boss-hp-container">
