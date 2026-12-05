@@ -21,10 +21,10 @@ class RegistrationErrorTests(unittest.TestCase):
     def _register_error(self, message, code):
         error = AuthApiError(message, 422, code)
         with (
-            patch("app.router.auth_route.supabase") as provider,
+            patch("app.router.auth_route.client_for") as provider,
             patch("app.router.auth_route.audit_event"),
         ):
-            provider.auth.sign_up.side_effect = error
+            provider.return_value.auth.sign_up.side_effect = error
             with self.assertRaises(HTTPException) as caught:
                 asyncio.run(register(signUp(email="new@example.com", password="test-password"), None))
         return caught.exception

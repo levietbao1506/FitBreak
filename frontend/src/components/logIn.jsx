@@ -1,3 +1,4 @@
+import { apiFetch } from '../apiFetch';
 import { API_BASE_URL } from '../config';
 import { useState } from 'react';
 import "../style/logIn.css";
@@ -24,7 +25,7 @@ const LogIn = ({ onLoginSuccess, onGoToSignUp, notice = '' }) => {
     setLoading(true);
 
     try {
-      const response = await fetch(`${API_BASE_URL}/login`, { 
+      const response = await apiFetch(`${API_BASE_URL}/login`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -51,15 +52,15 @@ const LogIn = ({ onLoginSuccess, onGoToSignUp, notice = '' }) => {
   };
 
   return (
-    <div className="login-fitbreak-login-page">
-      <div className="login-fitbreak-content-wrapper">
-        <div className="login-fitbreak-logo-section">
+    <div className="login-vitalab-login-page">
+      <div className="login-vitalab-content-wrapper">
+        <div className="login-vitalab-logo-section">
           <div className="login-badge-hero">
             <span>🛡️</span>
             <span>NỀN TẢNG Y TẾ & PHỤC HỒI THỂ LỰC</span>
           </div>
-          <h1 className="login-fitbreak-logo">
-            FitBreak <span className="login-logo-accent">Health</span>
+          <h1 className="login-vitalab-logo">
+            Vita<span className="login-logo-accent">Lab</span>
           </h1>
           <p className="login-hero-tagline">
             Giải pháp theo dõi chỉ số sinh hiệu, lịch trình vận động thể chất khoa học và hỗ trợ dinh dưỡng chuẩn y khoa được cá nhân hóa bởi AI.

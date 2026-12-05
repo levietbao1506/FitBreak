@@ -1,3 +1,4 @@
+import { apiFetch, getToken } from '../apiFetch';
 import { API_BASE_URL } from '../config';
 import { useState, useEffect, useCallback } from 'react';
 import AvatarDisplay from './avatarDisplay';
@@ -20,6 +21,7 @@ const Shop = ({ user, onUpdateCoins, onAvatarUpdated, onStatsUpdated }) => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
+  const [moreItems, setMoreItems] = useState(false);
   const [activeCategory, setActiveCategory] = useState('all');
 
   const [equippedUrls, setEquippedUrls] = useState({
@@ -41,9 +43,11 @@ const Shop = ({ user, onUpdateCoins, onAvatarUpdated, onStatsUpdated }) => {
     return 'weapon';
   };
 
-  const fetchShopAndAvatarData = useCallback(async () => {
+  const fetchShopAndAvatarData = useCallback(async (offset = 0) => {
     try {
-      const token = localStorage.getItem('token');
+      setLoading(true);
+      setError('');
+      const token = getToken();
       if (!token) {
         setError('Không tìm thấy token, vui lòng đăng nhập lại.');
         setLoading(false);
@@ -55,20 +59,24 @@ const Shop = ({ user, onUpdateCoins, onAvatarUpdated, onStatsUpdated }) => {
         'Content-Type': 'application/json'
       };
 
-      const url = currentUserId ? `${API_BASE_URL}/items?user_id=${currentUserId}` : `${API_BASE_URL}/items`;
-      const resItems = await fetch(url, { headers });
+      const options = new URLSearchParams({ offset: String(offset) });
+      if (currentUserId) options.set('user_id', currentUserId);
+      const url = `${API_BASE_URL}/items?${options}`;
+      const resItems = await apiFetch(url, { headers });
       const rawText = await resItems.text();
 
       if (!resItems.ok) {
         setError('Lỗi tải vật phẩm: ' + rawText);
-        setItems([]);
+        if (!offset) setItems([]);
       } else {
         const data = JSON.parse(rawText);
-        setItems(Array.isArray(data) ? data : []);
+        const page = Array.isArray(data) ? data : [];
+        setItems((previous) => offset ? [...previous, ...page] : page);
+        setMoreItems(resItems.headers.get('X-Has-More') === 'true');
       }
 
-      if (currentUserId) {
-        const resAvatar = await fetch(`${API_BASE_URL}/user/equipped-avatar/${currentUserId}`, { headers });
+      if (currentUserId && !offset) {
+        const resAvatar = await apiFetch(`${API_BASE_URL}/user/equipped-avatar/${currentUserId}`, { headers });
         if (resAvatar.ok) {
           const avatarData = await resAvatar.json();
           setEquippedUrls(avatarData);
@@ -93,8 +101,8 @@ const Shop = ({ user, onUpdateCoins, onAvatarUpdated, onStatsUpdated }) => {
     }
 
     try {
-      const token = localStorage.getItem('token');
-      const res = await fetch(`${API_BASE_URL}/purchase`, {
+      const token = getToken();
+      const res = await apiFetch(`${API_BASE_URL}/purchase`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -127,8 +135,8 @@ const Shop = ({ user, onUpdateCoins, onAvatarUpdated, onStatsUpdated }) => {
 
   const handleEquip = async (item) => {
     try {
-      const token = localStorage.getItem('token');
-      const res = await fetch(`${API_BASE_URL}/equip`, {
+      const token = getToken();
+      const res = await apiFetch(`${API_BASE_URL}/equip`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -215,7 +223,7 @@ const Shop = ({ user, onUpdateCoins, onAvatarUpdated, onStatsUpdated }) => {
             <span>Đang tải kho trang bị...</span>
           </div>
         ) : filteredItems.length === 0 ? (
-          !error && <p className="empty-category-msg">Không có vật phẩm nào trong danh mục này.</p>
+          !error && <p className="empty-category-msg">{moreItems ? 'Trang hiện tại chưa có vật phẩm thuộc danh mục này.' : 'Không có vật phẩm nào trong danh mục này.'}</p>
         ) : (
           <div className="items-grid">
             {filteredItems.map((item) => (
@@ -226,6 +234,8 @@ const Shop = ({ user, onUpdateCoins, onAvatarUpdated, onStatsUpdated }) => {
                       <img
                         src={item.image_url}
                         alt={item.name}
+                        loading="lazy"
+                        decoding="async"
                         onError={(e) => {
                           e.target.style.display = 'none';
                         }}
@@ -263,6 +273,11 @@ const Shop = ({ user, onUpdateCoins, onAvatarUpdated, onStatsUpdated }) => {
               </div>
             ))}
           </div>
+        )}
+        {moreItems && !loading && (
+          <button type="button" className="tab-btn" onClick={() => fetchShopAndAvatarData(items.length)}>
+            Xem thêm vật phẩm
+          </button>
         )}
       </div>
     </div>

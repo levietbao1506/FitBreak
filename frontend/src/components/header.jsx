@@ -16,7 +16,7 @@ const Header = ({ user, onLogout, activeTab, onSelectTab }) => {
   return (
     <header className="header">
       <div className="header-logo" onClick={() => onSelectTab('tasks')} style={{ cursor: 'pointer' }}>
-        <span>FitBreak</span>
+        <span>VitaLab</span>
         <span className="header-logo-badge">FITNESS RPG</span>
       </div>
 

@@ -7,7 +7,7 @@ WORKDIR /app
 # Ngăn Python ghi file .pyc và bật log trực tiếp ra console
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    PYTHONPATH="/app:/app/api"
+    PYTHONPATH="/app/api"
 
 # Cài đặt curl để phục vụ kiểm tra healthcheck nếu cần
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -25,5 +25,5 @@ COPY . .
 EXPOSE 8000
 
 # Khởi chạy server FastAPI
-CMD ["sh", "-c", "uvicorn api.app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]
+CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]
 

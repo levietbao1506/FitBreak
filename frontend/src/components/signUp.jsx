@@ -1,3 +1,4 @@
+import { apiFetch } from '../apiFetch';
 import { API_BASE_URL } from '../config';
 import { useState } from 'react';
 import "../style/signUp.css";
@@ -24,8 +25,9 @@ const SignUp = ({ onSignUpSuccess, onGoToLogIn }) => {
     setLoading(true);
 
     try {
-      const response = await fetch(`${API_BASE_URL}/register`, { 
+      const response = await apiFetch(`${API_BASE_URL}/register`, {
         method: 'POST',
+        credentials: 'include',
         headers: {
           'Content-Type': 'application/json',
         },
@@ -50,15 +52,15 @@ const SignUp = ({ onSignUpSuccess, onGoToLogIn }) => {
   };
 
   return (
-    <div className="signup-fitbreak-signup-page">
-      <div className="signup-fitbreak-content-wrapper">
-        <div className="signup-fitbreak-logo-section">
+    <div className="signup-vitalab-signup-page">
+      <div className="signup-vitalab-content-wrapper">
+        <div className="signup-vitalab-logo-section">
           <div className="signup-badge-hero">
             <span>🛡️</span>
             <span>NỀN TẢNG Y TẾ & PHỤC HỒI THỂ LỰC</span>
           </div>
-          <h1 className="signup-fitbreak-logo">
-            FitBreak <span className="signup-logo-accent">Health</span>
+          <h1 className="signup-vitalab-logo">
+            Vita<span className="signup-logo-accent">Lab</span>
           </h1>
           <p className="signup-hero-tagline">
             Giải pháp theo dõi chỉ số sinh hiệu, lịch trình vận động thể chất khoa học và hỗ trợ dinh dưỡng chuẩn y khoa được cá nhân hóa bởi AI.

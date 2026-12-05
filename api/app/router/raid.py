@@ -2,7 +2,7 @@ from fastapi import APIRouter, HTTPException, status, Depends
 from app.schemas.updateBossHealth import updateBossHealth
 from app.schemas.defeatBoss import defeatBoss
 from app.core.token_authorization import tokenAuthorization, token_authorization
-from app.services.raid_service import apply_boss_damage, advance_to_next_boss
+from app.services.game_transactions import game_transaction
 
 router = APIRouter()
 
@@ -22,7 +22,7 @@ IMAGE_MAPPING = {
 }
 
 @router.get("/get-raid-boss/{team_name}")
-async def get_raid_boss(team_name: str, token: tokenAuthorization = Depends(token_authorization)):
+def get_raid_boss(team_name: str, token: tokenAuthorization = Depends(token_authorization)):
     try:
         try:
             team_id = int(team_name.replace("team", ""))
@@ -63,38 +63,11 @@ async def get_raid_boss(team_name: str, token: tokenAuthorization = Depends(toke
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Không thể tải raid")
 
 
-@router.post("/update-boss-health")
-async def updateBossHealth(data: updateBossHealth,
-                           token: tokenAuthorization = Depends(token_authorization)):
-    try:
-        _require_same_team(token, data.team)
-        stats = token.client.table("stats").select("damage").eq("user_id", token.user_id).single().execute()
-        server_damage = int((stats.data or {}).get("damage") or 0)
-        if server_damage <= 0:
-            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Tài khoản chưa có chỉ số sát thương hợp lệ")
-        result = apply_boss_damage(token.client, data.team, server_damage)
-        return {"message": "Update boss health success", **result}
-    except HTTPException:
-        raise
-    except Exception:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Không thể cập nhật raid")
+@router.post("/update-boss-health", deprecated=True)
+def updateBossHealth(data: updateBossHealth, token: tokenAuthorization = Depends(token_authorization)):
+    raise HTTPException(status_code=410, detail="Hãy hoàn thành bài tập để gây sát thương raid.")
 
-@router.post("/defeat_boss")
-async def defeatBoss(data: defeatBoss,
-                     token: tokenAuthorization = Depends(token_authorization)):
-    try:
-        _require_same_team(token, data.team)
-        raid = token.client.table("raid").select("boss_id,health").eq("team", data.team).single().execute()
-        raid_data = raid.data or {}
-        if int(raid_data.get("boss_id") or 0) != data.boss_id or int(raid_data.get("health") or 1) > 0:
-            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Boss chưa bị đánh bại hoặc trạng thái không khớp")
-        result = advance_to_next_boss(token.client, data.team)
-        reward = result["reward_coins"]
-        return {
-            "message": f"Boss defeated! All team members received {reward} coins.",
-            "next_boss": result["next_boss"]
-        }
-    except HTTPException:
-        raise
-    except Exception:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Không thể hoàn tất raid")
+
+@router.post("/defeat_boss", deprecated=True)
+def defeatBoss(data: defeatBoss, token: tokenAuthorization = Depends(token_authorization)):
+    raise HTTPException(status_code=410, detail="Thưởng raid được xử lý khi ghi nhận bài tập.")

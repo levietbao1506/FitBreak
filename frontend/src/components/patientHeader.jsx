@@ -69,13 +69,13 @@ const PatientHeader = ({
           onClick={() => onSelectTab('tasks')}
           role="button"
           tabIndex={0}
-          aria-label="Về trang chủ FitBreak Health"
+          aria-label="Về trang chủ VitaLab"
         >
           <div className="patient-brand-logo" aria-hidden="true">
-            FB
+            VL
           </div>
           <div className="patient-brand-text">
-            <h1>FitBreak</h1>
+            <h1>VitaLab</h1>
             <span>Clinical Platform</span>
           </div>
         </div>

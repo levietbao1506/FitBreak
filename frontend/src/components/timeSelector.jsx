@@ -1,3 +1,4 @@
+import { apiFetch, getToken } from '../apiFetch';
 import { API_BASE_URL } from '../config';
 import { useState, useEffect, Fragment } from 'react';
 import "../style/timeSelector.css";
@@ -79,10 +80,10 @@ const TimeSelector = ({ scheduleData, onScheduleGenerated, initialSelectedTimeSl
   useEffect(() => {
     const fetchProfile = async () => {
       try {
-        const token = localStorage.getItem('token');
+        const token = getToken();
         if (!token) return;
 
-        const res = await fetch(`${API_BASE_URL}/profiles/me`, {
+        const res = await apiFetch(`${API_BASE_URL}/profiles/me`, {
           headers: { 'Authorization': `Bearer ${token}` }
         });
         if (res.ok) {
@@ -135,7 +136,7 @@ const TimeSelector = ({ scheduleData, onScheduleGenerated, initialSelectedTimeSl
     setErrorMsg('');
     setLoading(true);
 
-    const token = localStorage.getItem('token');
+    const token = getToken();
     if (!token) {
       setErrorMsg('Bạn chưa đăng nhập hoặc phiên làm việc đã hết hạn!');
       setLoading(false);
@@ -152,7 +153,7 @@ const TimeSelector = ({ scheduleData, onScheduleGenerated, initialSelectedTimeSl
     });
 
     try {
-      const response = await fetch(`${API_BASE_URL}/schedule-maker`, {
+      const response = await apiFetch(`${API_BASE_URL}/schedule-maker`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

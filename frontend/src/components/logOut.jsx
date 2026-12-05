@@ -1,3 +1,4 @@
+import { apiFetch, getToken } from '../apiFetch';
 import { API_BASE_URL } from '../config';
 import { useState } from 'react';
 import "../style/logOut.css";
@@ -9,10 +10,11 @@ const LogOut = ({ onLogoutSuccess }) => {
     setLoading(true);
     const controller = new AbortController();
     const timeoutId = window.setTimeout(() => controller.abort(), 5000);
-    const token = localStorage.getItem('token') || localStorage.getItem('access_token');
+    const token = getToken();
 
+    let notice = '';
     try {
-      const response = await fetch(`${API_BASE_URL}/logout`, {
+      const response = await apiFetch(`${API_BASE_URL}/session/logout`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -25,14 +27,16 @@ const LogOut = ({ onLogoutSuccess }) => {
       if (!response.ok) {
         throw new Error("Đăng xuất thất bại");
       }
-    } catch (err) {
+      const data = await response.json();
+      if (!data.revoked) notice = data.message;
+    } catch {
       // Thu hồi phiên phía máy chủ là best-effort. Người dùng vẫn phải có thể
       // đăng xuất khỏi thiết bị khi backend chậm, mất mạng hoặc lỗi CORS.
-      console.warn('Không thể thu hồi phiên phía máy chủ:', err);
+      notice = 'Đã thoát trên thiết bị. Chưa thể xác nhận thu hồi phiên từ máy chủ.';
     } finally {
       window.clearTimeout(timeoutId);
       if (onLogoutSuccess) {
-        onLogoutSuccess();
+        onLogoutSuccess(notice);
       }
       setLoading(false);
     }

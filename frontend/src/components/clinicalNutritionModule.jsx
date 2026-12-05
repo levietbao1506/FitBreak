@@ -1,3 +1,4 @@
+import { apiFetch, getToken } from '../apiFetch';
 import { API_BASE_URL } from '../config';
 import { useState, useEffect } from 'react';
 import SafetyGuardrailAlert from './safetyGuardrailAlert';
@@ -23,6 +24,8 @@ const ClinicalNutritionModule = ({ user, syncVersion = 0, onHealthModeCleared })
 
   const [profile, setProfile] = useState(user || null);
   const [error, setError] = useState(null);
+  const [healthModeError, setHealthModeError] = useState(null);
+  const [clearingHealthMode, setClearingHealthMode] = useState(false);
   const [loading, setLoading] = useState(false);
   const [resultData, setResultData] = useState(null);
   const [guardrailData, setGuardrailData] = useState(null);
@@ -30,10 +33,10 @@ const ClinicalNutritionModule = ({ user, syncVersion = 0, onHealthModeCleared })
   useEffect(() => {
     const fetchUserProfile = async () => {
       try {
-        const token = localStorage.getItem('token');
+        const token = getToken();
         let data = null;
         if (token) {
-          const res = await fetch(`${API_BASE_URL}/profiles/me`, {
+          const res = await apiFetch(`${API_BASE_URL}/profiles/me`, {
             headers: { 'Authorization': `Bearer ${token}` },
           });
           if (res.ok) {
@@ -71,10 +74,13 @@ const ClinicalNutritionModule = ({ user, syncVersion = 0, onHealthModeCleared })
     profile?.status_flag === 'restrict_heavy_exercise';
 
   const handleClearHealthMode = async () => {
+    if (clearingHealthMode) return;
+    setClearingHealthMode(true);
+    setHealthModeError(null);
     try {
-      const token = localStorage.getItem('token');
-      if (!token) return;
-      const res = await fetch(`${API_BASE_URL}/api/chatbot/health-flags`, {
+      const token = getToken();
+      if (!token) throw new Error('Phiên đăng nhập đã hết hạn.');
+      const res = await apiFetch(`${API_BASE_URL}/chatbot/health-flags`, {
         method: 'DELETE',
         headers: { Authorization: `Bearer ${token}` },
       });
@@ -86,9 +92,14 @@ const ClinicalNutritionModule = ({ user, syncVersion = 0, onHealthModeCleared })
             : prev
         );
         if (onHealthModeCleared) onHealthModeCleared();
+      } else {
+        const failure = await res.json().catch(() => ({}));
+        setHealthModeError(failure.detail || 'Chưa thể gỡ cảnh báo sức khỏe. Vui lòng thử lại.');
       }
     } catch (err) {
-      console.error('Không thể tắt chế độ cảnh báo:', err);
+      setHealthModeError(err.message || 'Chưa thể gỡ cảnh báo sức khỏe.');
+    } finally {
+      setClearingHealthMode(false);
     }
   };
 
@@ -127,7 +138,7 @@ const ClinicalNutritionModule = ({ user, syncVersion = 0, onHealthModeCleared })
     }
 
     try {
-      const token = localStorage.getItem('token');
+      const token = getToken();
       const activityMinutesByFrequency = { 1: 60, 2: 120, 3: 180 };
       const profileFreeMinutes = Number(profile?.free_minutes_per_week);
       const derivedFreeMinutes = activityMinutesByFrequency[Number(profile?.activity_frequency)];
@@ -158,7 +169,7 @@ const ClinicalNutritionModule = ({ user, syncVersion = 0, onHealthModeCleared })
         });
       }
 
-      const response = await fetch(`${API_BASE_URL}/food-suggest`, {
+      const response = await apiFetch(`${API_BASE_URL}/food-suggest`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -234,6 +245,7 @@ const ClinicalNutritionModule = ({ user, syncVersion = 0, onHealthModeCleared })
           <button
             type="button"
             onClick={handleClearHealthMode}
+            disabled={clearingHealthMode}
             style={{
               padding: '6px 12px',
               borderRadius: '6px',
@@ -245,8 +257,9 @@ const ClinicalNutritionModule = ({ user, syncVersion = 0, onHealthModeCleared })
               cursor: 'pointer',
             }}
           >
-            Tắt chế độ cảnh báo
+            {clearingHealthMode ? 'Đang gỡ cảnh báo…' : 'Tắt chế độ cảnh báo'}
           </button>
+          {healthModeError && <p role="alert">{healthModeError}</p>}
         </div>
       )}
 

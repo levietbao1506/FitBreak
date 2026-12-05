@@ -1,3 +1,4 @@
+import { formatBrandText } from '../brand.js';
 import {
   AlertTriangle,
   ShieldAlert,
@@ -12,7 +13,7 @@ import '../style/safetyGuardrail.css';
 
 /**
  * SafetyGuardrailAlert Component
- * Hiển thị thông báo chặn an toàn y tế và dữ liệu từ hệ thống Guardrail của FitBreak.
+ * Hiển thị thông báo chặn an toàn y tế và dữ liệu từ hệ thống Guardrail của VitaLab.
  *
  * @param {Object} props.data Dữ liệu kết quả Guardrail nhận từ FastAPI
  * @param {Function} props.onReset Hàm callback khi người dùng bấm nút thiết lập lại form
@@ -28,7 +29,7 @@ const SafetyGuardrailAlert = ({ data, onReset }) => {
     bmi_category = '',
     reasons = [],
     suggestion = '',
-    disclaimer = 'FitBreak chỉ cung cấp thông tin tham khảo cho người khỏe mạnh 12–24 tuổi, không thay thế chẩn đoán y khoa.',
+    disclaimer = 'VitaLab chỉ cung cấp thông tin tham khảo cho người khỏe mạnh 12–24 tuổi, không thay thế chẩn đoán y khoa.',
   } = data;
 
   const isMedicalWarning = status === 'MEDICAL_WARNING';
@@ -116,7 +117,7 @@ const SafetyGuardrailAlert = ({ data, onReset }) => {
           <ul className="safety-reasons-list">
             {reasons.map((reason, idx) => (
               <li key={idx} className="safety-reason-item">
-                {reason}
+                {formatBrandText(reason)}
               </li>
             ))}
           </ul>
@@ -129,7 +130,7 @@ const SafetyGuardrailAlert = ({ data, onReset }) => {
           <CheckCircle2 className="safety-suggestion-icon" />
           <div className="safety-suggestion-text">
             <strong>Hướng xử lý đề xuất: </strong>
-            {suggestion}
+            {formatBrandText(suggestion)}
           </div>
         </div>
       )}
@@ -139,7 +140,7 @@ const SafetyGuardrailAlert = ({ data, onReset }) => {
         <div className="safety-disclaimer-box">
           <Info className="safety-disclaimer-icon" />
           <p className="safety-disclaimer-text">
-            {disclaimer}
+            {formatBrandText(disclaimer)}
           </p>
         </div>
       )}

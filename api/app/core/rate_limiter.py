@@ -8,6 +8,7 @@ from typing import Dict, List, Optional
 from fastapi import HTTPException, Request, status
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import JSONResponse
+from app.core.security import IS_PRODUCTION
 
 try:
     from redis.asyncio import Redis
@@ -22,15 +23,6 @@ def get_client_ip(request: Request) -> str:
     Lấy IP thực tế của client, hỗ trợ trường hợp chạy qua Reverse Proxy hoặc Docker container.
     """
     # X-Forwarded-For: <client>, <proxy1>, <proxy2>
-    if os.getenv("TRUST_PROXY_HEADERS", "false").lower() == "true":
-        forwarded = request.headers.get("x-forwarded-for")
-        if forwarded:
-            return forwarded.split(",")[0].strip()
-
-        real_ip = request.headers.get("x-real-ip")
-        if real_ip:
-            return real_ip.strip()
-
     if request.client and request.client.host:
         return request.client.host
 
@@ -47,7 +39,7 @@ class SlidingWindowLimiter:
         self._lock = asyncio.Lock()
         self._last_cleanup = time.time()
         redis_url = os.getenv("REDIS_URL", "").strip()
-        self._redis = Redis.from_url(redis_url, decode_responses=True) if redis_url and Redis else None
+        self._redis = Redis.from_url(redis_url, decode_responses=True, socket_timeout=1, socket_connect_timeout=1) if redis_url and Redis else None
 
     _REDIS_SCRIPT = """
 local key = KEYS[1]
@@ -92,8 +84,10 @@ return {1, now}
                     return True, 0
                 retry_after = max(1, math.ceil(window_seconds - (now - float(oldest))))
                 return False, retry_after
-            except Exception as exc:
-                logger.warning("Redis rate limiter unavailable; using process-local fallback: %s", exc)
+            except Exception:
+                logger.warning("Redis rate limiter unavailable")
+        if IS_PRODUCTION:
+            raise HTTPException(status_code=503, detail="Dịch vụ giới hạn yêu cầu tạm thời không khả dụng.")
 
         async with self._lock:
             # Dọn dẹp định kỳ mỗi 5 phút để tránh rò rỉ bộ nhớ
@@ -168,7 +162,7 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         super().__init__(app)
         self.max_requests = max_requests
         self.window_seconds = window_seconds
-        self.exempt_paths = {"/docs", "/redoc", "/openapi.json", "/api/health", "/health", "/ping"}
+        self.exempt_paths = {"/docs", "/redoc", "/openapi.json", "/api/health", "/health", "/ping", "/ready"}
 
     async def dispatch(self, request: Request, call_next):
         # Bỏ qua các endpoint không cần giới hạn
@@ -178,7 +172,10 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         client_ip = get_client_ip(request)
         key = f"global:{client_ip}"
 
-        allowed, retry_after = await _limiter.is_allowed(key, self.max_requests, self.window_seconds)
+        try:
+            allowed, retry_after = await _limiter.is_allowed(key, self.max_requests, self.window_seconds)
+        except HTTPException as exc:
+            return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail})
         if not allowed:
             return JSONResponse(
                 status_code=status.HTTP_429_TOO_MANY_REQUESTS,

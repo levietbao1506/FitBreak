@@ -1,11 +1,29 @@
 from fastapi import APIRouter, Depends, HTTPException, status
-from app.schemas.schedule import schedule
 from app.core.token_authorization import tokenAuthorization, token_authorization
 from app.services.schedule_service import schedule_maker
 from app.services.safety_guardrail import UserHealthInput, safety_guardrail
 from datetime import date
+from pydantic import BaseModel, Field, TypeAdapter, ValidationError
+from typing import Annotated, Literal
+from starlette.concurrency import run_in_threadpool
 
 router = APIRouter()
+
+Minutes = Annotated[int, Field(ge=0, le=1440)]
+Day = Literal["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+
+
+class TimeBudget(BaseModel):
+    available_minutes: Minutes = 0
+    max_session_minutes: Minutes = 0
+
+
+Timetable = TypeAdapter(dict[Day, TimeBudget | Annotated[list[Minutes | TimeBudget], Field(max_length=48)]])
+
+
+@router.post("/api/validate-profile")
+def validate_profile(data: UserHealthInput, _token: tokenAuthorization = Depends(token_authorization)):
+    return safety_guardrail(data)
 
 @router.post("/schedule-maker")
 @router.post("/schedule/generate")
@@ -16,11 +34,21 @@ async def scheduleMaker(inp: dict,
     try:
         stat = {}
         try:
-            response = token.client.table("profiles").select("*").eq("id", token.user_id).execute()
+            query = token.client.table("profiles").select("*").eq("id", token.user_id)
+            response = await run_in_threadpool(query.execute)
             if response.data and len(response.data) > 0:
                 stat = response.data[0]
         except Exception as db_err:
-            print(f"[WARN] Error fetching profile in scheduleMaker: {db_err}")
+            raise HTTPException(status_code=503, detail="Chưa thể đọc hồ sơ để tạo lịch tập.") from db_err
+        if not stat:
+            raise HTTPException(status_code=409, detail="Vui lòng hoàn tất hồ sơ trước khi tạo lịch tập.")
+        birth_year = stat.get("birth_year")
+        age = date.today().year - int(birth_year) if birth_year else stat.get("age")
+        if age is None or not stat.get("height") or not stat.get("weight"):
+            raise HTTPException(
+                status_code=409,
+                detail="Vui lòng cập nhật năm sinh, chiều cao và cân nặng trước khi tạo lịch tập.",
+            )
 
         goal = stat.get("goal")
         if goal == "giảm cân": 
@@ -62,7 +90,11 @@ async def scheduleMaker(inp: dict,
                     level_of_physical_activity = "medium"
 
         # Bóc tách timetable từ payload: inp có thể là {"timetable": {...}, "level": ...} hoặc trực tiếp là timetable dict
-        timetable_data = inp.get("timetable", inp) if isinstance(inp, dict) and "timetable" in inp else inp
+        try:
+            timetable = Timetable.validate_python(inp.get("timetable", inp))
+            timetable_data = Timetable.dump_python(timetable)
+        except ValidationError as exc:
+            raise HTTPException(status_code=422, detail="Khung giờ tập không hợp lệ.") from exc
 
         user_info = {
             "timetable": timetable_data,
@@ -84,21 +116,24 @@ async def scheduleMaker(inp: dict,
             if isinstance(slots, dict):
                 total_free_minutes += int(slots.get("available_minutes") or slots.get("max_session_minutes") or 0)
             elif isinstance(slots, list):
-                total_free_minutes += sum(int(slot or 0) for slot in slots)
+                total_free_minutes += sum(
+                    (slot["available_minutes"] or slot["max_session_minutes"]) if isinstance(slot, dict) else slot
+                    for slot in slots
+                )
+        if total_free_minutes > 7 * 1440:
+            raise HTTPException(status_code=422, detail="Tổng thời gian vượt quá một tuần.")
 
         guardrail = safety_guardrail(UserHealthInput(
-            height_cm=_number(inp.get("height_cm"), stat.get("height"), default=170),
-            weight_kg=_number(inp.get("weight_kg"), stat.get("weight"), default=60),
-            age=int(_number(inp.get("age"),
-                            date.today().year - int(stat["birth_year"])
-                            if stat.get("birth_year") else None, default=19)),
+            height_cm=stat["height"],
+            weight_kg=stat["weight"],
+            age=age,
             goal=str(stat.get("goal") or inp.get("goal") or inp.get("aim") or "duy_tri"),
             target_calories=_number(inp.get("target_calories"), stat.get("tdee"), default=2000),
             budget_vnd=_number(inp.get("budget_vnd"), inp.get("daily_budget"), default=80000),
             allergies=inp.get("allergies") or [],
             medical_conditions=inp.get("medical_conditions") or stat.get("medical_conditions") or [],
             user_notes=str(inp.get("user_notes") or stat.get("user_notes") or ""),
-            free_minutes_per_week=int(inp.get("free_minutes_per_week") or total_free_minutes),
+            free_minutes_per_week=total_free_minutes,
         ))
         if not guardrail.allow_ai_generation:
             blocked = guardrail.model_dump()

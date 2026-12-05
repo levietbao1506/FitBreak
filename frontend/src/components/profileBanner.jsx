@@ -1,3 +1,4 @@
+import { apiFetch, getToken } from '../apiFetch';
 import { API_BASE_URL } from '../config';
 import { useEffect, useState, useCallback, useRef } from 'react';
 import AvatarDisplay from './avatarDisplay';
@@ -12,7 +13,7 @@ const ProfileBanner = ({ user, teamName, token: propToken, avatarVersion }) => {
   const coins = user?.coins ?? 0;
 
   const activeTeam = user?.team || teamName || 1;
-  const token = propToken || localStorage.getItem('token') || localStorage.getItem('access_token') || user?.token || user?.access_token;
+  const token = propToken || getToken() || user?.token || user?.access_token;
   const userId = user?.id || user?.user_id;
 
   const [equippedUrls, setEquippedUrls] = useState({});
@@ -37,7 +38,7 @@ const ProfileBanner = ({ user, teamName, token: propToken, avatarVersion }) => {
       'Content-Type': 'application/json'
     };
     try {
-      const resBoss = await fetch(`${API_BASE_URL}/get-raid-boss/${activeTeam}`, {
+      const resBoss = await apiFetch(`${API_BASE_URL}/get-raid-boss/${activeTeam}`, {
         headers,
         cache: 'no-store'
       });
@@ -70,7 +71,7 @@ const ProfileBanner = ({ user, teamName, token: propToken, avatarVersion }) => {
       'Content-Type': 'application/json'
     };
     try {
-      const resAvatar = await fetch(`${API_BASE_URL}/user/equipped-avatar/${userId}`, {
+      const resAvatar = await apiFetch(`${API_BASE_URL}/user/equipped-avatar/${userId}`, {
         headers,
         cache: 'no-store'
       });

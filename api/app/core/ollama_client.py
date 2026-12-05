@@ -38,7 +38,7 @@ GROQ_API_KEY = os.getenv("GROQ_API_KEY")
 GROQ_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
 
 # Khởi tạo Async Client cho Gemini
-ai_client = genai.Client(api_key=GEMINI_API_KEY)
+ai_client = genai.Client(api_key=GEMINI_API_KEY) if GEMINI_API_KEY else None
 
 
 async def chat() -> None:
@@ -203,7 +203,7 @@ async def generate_chat(
             return content
         except Exception as exc:
             record_model("gemini", GEMINI_MODEL, "failed", type(exc).__name__)
-            logger.warning(f"Gemini gặp sự cố/nghẽn: {exc}. Đang chuyển tiếp sang Groq...")
+            logger.warning("Gemini request failed (%s)", type(exc).__name__)
             last_error = exc
 
         # Kiểm tra thời gian còn lại trước khi gọi Groq
@@ -226,7 +226,7 @@ async def generate_chat(
                 return content
             except Exception as exc:
                 record_model("groq", GROQ_MODEL, "failed", type(exc).__name__)
-                logger.warning(f"Groq gặp sự cố: {exc}. Đang chuyển ngược lại thử Gemini...")
+                logger.warning("Groq request failed (%s)", type(exc).__name__)
                 last_error = exc
         else:
             await asyncio.sleep(0.5)

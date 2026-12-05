@@ -26,6 +26,7 @@ from app.services.pii_scrubber import anonymous_health_payload, scrub_pii
 
 USER_ID = "user-1"
 OTHER_ID = "user-2"
+USER_TABLES = ("vitals", "health_states", "workouts", "user_schedules", "exercise_logs", "stats", "user", "profiles")
 
 
 class FakeQuery:
@@ -89,6 +90,26 @@ class FakeSupabase:
         assert name in self.tables, f"Unexpected table: {name}"
         return FakeQuery(self.tables, name)
 
+    def rpc(self, name, params):
+        def execute():
+            assert params["p_user"] == USER_ID
+            if name == "fitbreak_clear_health_logs":
+                for table in ("vitals", "health_states"):
+                    self.table(table).delete().eq("user_id", USER_ID).execute()
+                self.table("profiles").update({"status_flag": None, "status_note": None}).eq("id", USER_ID).execute()
+                return SimpleNamespace(data=None)
+            if name == "fitbreak_delete_user_data":
+                for table in USER_TABLES:
+                    self.table(table).delete().eq("id" if table == "profiles" else "user_id", USER_ID).execute()
+                self.table("raid").delete().eq("team", 1).execute()
+                return SimpleNamespace(data=None)
+            assert name == "fitbreak_export_user_page"
+            return SimpleNamespace(data={
+                "data": {"exercise_logs": self.table("exercise_logs").select("*").eq("user_id", USER_ID).execute().data},
+                "has_more": False,
+            })
+        return SimpleNamespace(execute=execute)
+
     def delete_auth_user(self, user_id):
         self.auth_users.remove(user_id)
 
@@ -99,8 +120,8 @@ def api_client(monkeypatch):
     auth = SimpleNamespace(client=db, user_id=USER_ID, user_email="user@example.com")
     app.dependency_overrides[token_authorization] = lambda: auth
     monkeypatch.setenv("SUPABASE_SERVICE_ROLE_KEY", "offline-service-role-key")
-    monkeypatch.setattr(privacy, "SUPABASE_URL", "https://example.supabase.co")
-    monkeypatch.setattr(privacy, "create_client", lambda *_args: db)
+    monkeypatch.setattr(privacy, "service_client", lambda: db)
+    monkeypatch.setattr("app.services.game_transactions.service_client", lambda: db)
     try:
         with TestClient(app) as client:
             yield client, db
@@ -165,10 +186,20 @@ def test_hard_delete_account_and_all_data(api_client):
     client, db = api_client
     response = client.delete("/api/privacy/account")
     assert response.status_code == 200, response.text
-    for table_name, key in privacy.USER_TABLES:
+    for table_name in USER_TABLES:
+        key = "id" if table_name == "profiles" else "user_id"
         assert db.table(table_name).select("*").eq(key, USER_ID).execute().data == [], table_name
     assert USER_ID not in db.auth_users
     assert OTHER_ID in db.auth_users
     assert db.table("profiles").select("*").eq("id", OTHER_ID).execute().data
     assert db.table("raid").select("*").eq("team", 1).execute().data == []
     assert db.table("raid").select("*").eq("team", 2).execute().data
+
+
+def test_export_uses_verified_owner_and_includes_exercise_logs(api_client):
+    client, _ = api_client
+    response = client.get("/api/privacy/export?offset=0")
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "no-store"
+    assert response.json()["next_offset"] is None
+    assert response.json()["data"]["exercise_logs"][0]["user_id"] == USER_ID

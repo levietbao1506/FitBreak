@@ -1,3 +1,5 @@
+import { formatBrandText } from '../brand.js';
+import { apiFetch, getToken } from '../apiFetch';
 import { useState } from 'react';
 import { API_BASE_URL } from '../config';
 import MedicalDisclaimerModal, { AI_HEALTH_CONSENT_KEY } from './MedicalDisclaimerModal';
@@ -18,7 +20,7 @@ const HealthChatbot = ({ user, onProfileUpdated }) => {
   const [messages, setMessages] = useState([
     {
       role: 'assistant',
-      content: 'Xin chào! Tôi là Trợ lý tra cứu thông tin sức khỏe FitBreak. Tôi có thể hỗ trợ tra cứu thông tin tham khảo về sức khỏe, dinh dưỡng và lịch tập phù hợp với bạn.',
+      content: 'Xin chào! Tôi là Trợ lý tra cứu thông tin sức khỏe VitaLab. Tôi có thể hỗ trợ tra cứu thông tin tham khảo về sức khỏe, dinh dưỡng và lịch tập phù hợp với bạn.',
     }
   ]);
   const [loading, setLoading] = useState(false);
@@ -41,7 +43,7 @@ const HealthChatbot = ({ user, onProfileUpdated }) => {
       return;
     }
 
-    const token = localStorage.getItem('token');
+    const token = getToken();
     if (!token) {
       alert('Vui lòng đăng nhập để sử dụng tính năng ChatBot Bác sĩ.');
       return;
@@ -53,7 +55,7 @@ const HealthChatbot = ({ user, onProfileUpdated }) => {
     setLoading(true);
 
     try {
-      const response = await fetch(`${API_BASE_URL}/chatbot/ask`, {
+      const response = await apiFetch(`${API_BASE_URL}/chatbot/ask`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -73,7 +75,7 @@ const HealthChatbot = ({ user, onProfileUpdated }) => {
 
       const botMsg = {
         role: 'assistant',
-        content: data.reply,
+        content: formatBrandText(data.reply),
         proposal: data.proposal
       };
 
@@ -95,11 +97,11 @@ const HealthChatbot = ({ user, onProfileUpdated }) => {
   };
 
   const handleConfirmProposal = async (proposal) => {
-    const token = localStorage.getItem('token');
+    const token = getToken();
     if (!token) return;
 
     try {
-      const res = await fetch(`${API_BASE_URL}/chatbot/confirm-update`, {
+      const res = await apiFetch(`${API_BASE_URL}/chatbot/confirm-update`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -179,12 +181,12 @@ const HealthChatbot = ({ user, onProfileUpdated }) => {
                     </span>
                     {m.proposal.conflict_message && (
                       <p className="proposal-detail" style={{ color: '#fca5a5' }}>
-                        {m.proposal.conflict_message}
+                        {formatBrandText(m.proposal.conflict_message)}
                       </p>
                     )}
                     {m.proposal.food_recommendation && (
                       <p className="proposal-detail">
-                        🥗 <strong>Dinh dưỡng:</strong> {m.proposal.food_recommendation}
+                        🥗 <strong>Dinh dưỡng:</strong> {formatBrandText(m.proposal.food_recommendation)}
                       </p>
                     )}
                     {m.proposal.level_of_physical_activity && (
@@ -193,7 +195,7 @@ const HealthChatbot = ({ user, onProfileUpdated }) => {
                       </p>
                     )}
                     <p className="proposal-detail" style={{ fontStyle: 'italic', marginTop: '6px' }}>
-                      ❓ {m.proposal.verification_question}
+                      ❓ {formatBrandText(m.proposal.verification_question)}
                     </p>
 
                     {activeProposal === m.proposal && (

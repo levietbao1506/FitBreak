@@ -1,3 +1,5 @@
+import { formatBrandText } from '../brand.js';
+import { apiFetch, getToken } from '../apiFetch';
 import { useState, useEffect } from 'react';
 import { API_BASE_URL } from '../config';
 import MedicalDisclaimerModal, { AI_HEALTH_CONSENT_KEY } from './MedicalDisclaimerModal';
@@ -27,7 +29,7 @@ const TelehealthDoctorChatbot = ({ user, onProfileUpdated }) => {
   const [messages, setMessages] = useState([
     {
       role: 'assistant',
-      content: 'Kính chào bạn! Tôi là Bác sĩ Trợ lý Y khoa FitBreak. Bạn đang gặp phải triệu chứng, vấn đề tiêu hóa, xương khớp hay cần tư vấn điều chỉnh chế độ sinh hoạt như thế nào?',
+      content: 'Kính chào bạn! Tôi là Bác sĩ Trợ lý Y khoa VitaLab. Bạn đang gặp phải triệu chứng, vấn đề tiêu hóa, xương khớp hay cần tư vấn điều chỉnh chế độ sinh hoạt như thế nào?',
     }
   ]);
   const getTodayDateStr = () => {
@@ -70,7 +72,7 @@ const TelehealthDoctorChatbot = ({ user, onProfileUpdated }) => {
       if (!token) return;
 
       try {
-        const res = await fetch(`${API_BASE_URL}/chatbot/quota`, {
+        const res = await apiFetch(`${API_BASE_URL}/chatbot/quota`, {
           headers: {
             'Authorization': `Bearer ${token}`,
             'Content-Type': 'application/json'
@@ -118,20 +120,7 @@ const TelehealthDoctorChatbot = ({ user, onProfileUpdated }) => {
   };
 
   const getAuthToken = () => {
-    let t = localStorage.getItem('token') || localStorage.getItem('access_token');
-    if (!t && user) {
-      t = user.token || user.access_token;
-    }
-    if (!t) {
-      try {
-        const u = JSON.parse(localStorage.getItem('user') || '{}');
-        t = u?.token || u?.access_token;
-      } catch (e) {}
-    }
-    if (t && !localStorage.getItem('token')) {
-      localStorage.setItem('token', t);
-    }
-    return t;
+    return getToken();
   };
 
   const handleSendMessage = async (e) => {
@@ -145,10 +134,6 @@ const TelehealthDoctorChatbot = ({ user, onProfileUpdated }) => {
       return;
     }
 
-    if (remainingQuestions <= 0) {
-      alert('Bạn đã sử dụng hết 3 lượt tư vấn y tế miễn phí hôm nay. Vui lòng quay lại vào ngày mai!');
-      return;
-    }
 
     const token = getAuthToken();
     if (!token) {
@@ -169,7 +154,7 @@ const TelehealthDoctorChatbot = ({ user, onProfileUpdated }) => {
         headers['Authorization'] = `Bearer ${token}`;
       }
 
-      const response = await fetch(`${API_BASE_URL}/chatbot/ask`, {
+      const response = await apiFetch(`${API_BASE_URL}/chatbot/ask`, {
         method: 'POST',
         headers,
         credentials: 'include',
@@ -196,7 +181,7 @@ const TelehealthDoctorChatbot = ({ user, onProfileUpdated }) => {
 
       const botMsg = {
         role: 'assistant',
-        content: data.reply,
+        content: formatBrandText(data.reply),
         proposal: data.proposal,
         retrieved_chunks: data.retrieved_chunks || [],
         status: data.status,
@@ -230,7 +215,7 @@ const TelehealthDoctorChatbot = ({ user, onProfileUpdated }) => {
     }
 
     try {
-      const res = await fetch(`${API_BASE_URL}/chatbot/confirm-update`, {
+      const res = await apiFetch(`${API_BASE_URL}/chatbot/confirm-update`, {
         method: 'POST',
         headers,
         credentials: 'include',
@@ -267,7 +252,7 @@ const TelehealthDoctorChatbot = ({ user, onProfileUpdated }) => {
   const currentCharacters = inputMessage.length;
 
   return (
-    <div className="telehealth-widget" role="complementary" aria-label="Trợ lý tra cứu thông tin sức khỏe FitBreak">
+    <div className="telehealth-widget" role="complementary" aria-label="Trợ lý tra cứu thông tin sức khỏe VitaLab">
       {!isOpen && (
         <button 
           className="telehealth-launcher-btn" 
@@ -322,17 +307,17 @@ const TelehealthDoctorChatbot = ({ user, onProfileUpdated }) => {
                     </span>
                     {m.proposal.summary_for_ui_card && (
                       <p className="proposal-summary" style={{ fontWeight: 600, color: 'var(--med-navy)', margin: '6px 0 10px 0', fontSize: '0.85rem' }}>
-                        {m.proposal.summary_for_ui_card}
+                        {formatBrandText(m.proposal.summary_for_ui_card)}
                       </p>
                     )}
                     {(m.proposal.conflict_explanation || m.proposal.conflict_message) && (
                       <p className="proposal-item" style={{ color: 'var(--med-danger)', fontWeight: 600, backgroundColor: '#fef2f2', padding: '6px 10px', borderRadius: '6px' }}>
-                        ⚠️ {m.proposal.conflict_explanation || m.proposal.conflict_message}
+                        ⚠️ {formatBrandText(m.proposal.conflict_explanation || m.proposal.conflict_message)}
                       </p>
                     )}
                     {m.proposal.food_recommendation && (
                       <p className="proposal-item">
-                        🥗 <strong>Chế độ ăn đề xuất:</strong> {m.proposal.food_recommendation}
+                        🥗 <strong>Chế độ ăn đề xuất:</strong> {formatBrandText(m.proposal.food_recommendation)}
                       </p>
                     )}
                     {m.proposal.level_of_physical_activity && (
@@ -341,7 +326,7 @@ const TelehealthDoctorChatbot = ({ user, onProfileUpdated }) => {
                       </p>
                     )}
                     <p className="proposal-verification-question">
-                      ❓ {m.proposal.verification_question || 'Bạn có đồng ý áp dụng cập nhật này vào hồ sơ cá nhân không?'}
+                      ❓ {formatBrandText(m.proposal.verification_question) || 'Bạn có đồng ý áp dụng cập nhật này vào hồ sơ cá nhân không?'}
                     </p>
 
                     {activeProposal === m.proposal && (
@@ -387,12 +372,12 @@ const TelehealthDoctorChatbot = ({ user, onProfileUpdated }) => {
                 value={inputMessage}
                 onChange={(e) => setInputMessage(e.target.value)}
                 maxLength={99}
-                disabled={loading || remainingQuestions <= 0}
+                disabled={loading}
               />
               <button 
                 type="submit" 
                 className="telehealth-send-btn"
-                disabled={loading || !inputMessage.trim() || currentCharacters > 99 || remainingQuestions <= 0}
+                disabled={loading || !inputMessage.trim() || currentCharacters > 99}
               >
                 Gửi
               </button>

@@ -1,3 +1,4 @@
+import { clearSession } from '../apiFetch';
 import React from 'react';
 
 class ErrorBoundary extends React.Component {
@@ -11,15 +12,13 @@ class ErrorBoundary extends React.Component {
   }
 
   componentDidCatch(error, errorInfo) {
-    console.error("FitBreak UI Uncaught Error:", error, errorInfo);
+    console.error("VitaLab UI Uncaught Error:", error, errorInfo);
     this.setState({ errorInfo });
   }
 
   handleReset = () => {
     try {
-      localStorage.removeItem('user');
-      localStorage.removeItem('token');
-      localStorage.removeItem('access_token');
+      clearSession();
     } catch (e) {}
     window.location.reload();
   };
@@ -50,7 +49,7 @@ class ErrorBoundary extends React.Component {
           }}>
             <div style={{ fontSize: '48px', marginBottom: '16px' }}>🛡️</div>
             <h2 style={{ fontSize: '20px', fontWeight: 'bold', marginBottom: '8px', color: '#0f172a' }}>
-              FitBreak Health
+              VitaLab
             </h2>
             <p style={{ fontSize: '14px', color: '#64748b', marginBottom: '20px', lineHeight: '1.5' }}>
               Hệ thống phát hiện phiên làm việc cũ không tương thích hoặc có lỗi hiển thị giao diện.

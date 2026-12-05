@@ -52,11 +52,13 @@ class ChatbotScopeTests(unittest.TestCase):
             def table(self, *_args, **_kwargs):
                 raise AssertionError("profile database must not be queried")
 
-        quota_increment = AsyncMock(side_effect=AssertionError("quota must not be consumed"))
+        quota_reserve = AsyncMock(return_value=("reservation", 2))
+        quota_refund = AsyncMock()
         auth = SimpleNamespace(user_id="warning-test-user", client=ExplodingClient())
         with (
             patch("app.router.chatbot.daily_chatbot_quota.get", new=AsyncMock(return_value=3)),
-            patch("app.router.chatbot.daily_chatbot_quota.increment", quota_increment),
+            patch("app.router.chatbot.daily_chatbot_quota.reserve", quota_reserve),
+            patch("app.router.chatbot.daily_chatbot_quota.release", quota_refund),
         ):
             response = asyncio.run(ask_health_chatbot(
                 ChatBotRequest(message="Tôi đau ngực dữ dội và khó thở"), auth
@@ -64,7 +66,8 @@ class ChatbotScopeTests(unittest.TestCase):
         self.assertEqual(response.status, "MEDICAL_WARNING")
         self.assertEqual(response.remaining_questions_today, 0)
         self.assertIn("115", response.reply)
-        quota_increment.assert_not_awaited()
+        quota_reserve.assert_not_awaited()
+        quota_refund.assert_not_awaited()
 
     def test_unrelated_messages_are_rejected_before_clinical_ai(self):
         unrelated = [
@@ -106,11 +109,13 @@ class ChatbotScopeTests(unittest.TestCase):
                 raise AssertionError("profile database must not be queried")
 
         quota_get = AsyncMock(return_value=1)
-        quota_increment = AsyncMock(side_effect=AssertionError("quota must not be consumed"))
+        quota_reserve = AsyncMock(return_value=("reservation", 2))
+        quota_refund = AsyncMock()
         auth = SimpleNamespace(user_id="scope-test-user", client=ExplodingClient())
         with (
             patch("app.router.chatbot.daily_chatbot_quota.get", quota_get),
-            patch("app.router.chatbot.daily_chatbot_quota.increment", quota_increment),
+            patch("app.router.chatbot.daily_chatbot_quota.reserve", quota_reserve),
+            patch("app.router.chatbot.daily_chatbot_quota.release", quota_refund),
             patch("app.router.chatbot.classify_message_scope", new=AsyncMock(return_value="OUT_OF_SCOPE")),
         ):
             response = asyncio.run(
@@ -120,7 +125,8 @@ class ChatbotScopeTests(unittest.TestCase):
         self.assertEqual(response.status, "OUT_OF_SCOPE")
         self.assertFalse(response.allow_ai_generation)
         self.assertEqual(response.remaining_questions_today, 2)
-        quota_increment.assert_not_awaited()
+        quota_reserve.assert_awaited_once()
+        quota_refund.assert_awaited_once_with("reservation")
 
     def test_scope_classifier_uses_semantic_model_decision(self):
         related = [
@@ -180,11 +186,13 @@ class ChatbotScopeTests(unittest.TestCase):
             def table(self, *_args, **_kwargs):
                 raise AssertionError("profile database must not be queried")
 
-        quota_increment = AsyncMock(side_effect=AssertionError("quota must not be consumed"))
+        quota_reserve = AsyncMock(return_value=("reservation", 2))
+        quota_refund = AsyncMock()
         auth = SimpleNamespace(user_id="clarification-test-user", client=ExplodingClient())
         with (
             patch("app.router.chatbot.daily_chatbot_quota.get", new=AsyncMock(return_value=1)),
-            patch("app.router.chatbot.daily_chatbot_quota.increment", quota_increment),
+            patch("app.router.chatbot.daily_chatbot_quota.reserve", quota_reserve),
+            patch("app.router.chatbot.daily_chatbot_quota.release", quota_refund),
             patch(
                 "app.router.chatbot.classify_message_scope",
                 new=AsyncMock(side_effect=MissingMedicalInformationError("Bạn đau ở vị trí nào?")),
@@ -198,7 +206,8 @@ class ChatbotScopeTests(unittest.TestCase):
         self.assertEqual(response.reason_code, "MISSING_USER_CONTEXT")
         self.assertIn("Bạn đau ở vị trí nào?", response.reply)
         self.assertEqual(response.remaining_questions_today, 2)
-        quota_increment.assert_not_awaited()
+        quota_reserve.assert_awaited_once()
+        quota_refund.assert_awaited_once_with("reservation")
 
     def test_answer_validation_failure_has_a_distinct_status(self):
         with patch(
@@ -225,7 +234,8 @@ class ChatbotScopeTests(unittest.TestCase):
             def execute(self):
                 return SimpleNamespace(data=[{}])
 
-        quota_increment = AsyncMock(side_effect=AssertionError("quota must not be consumed"))
+        quota_reserve = AsyncMock(return_value=("reservation", 2))
+        quota_refund = AsyncMock()
         auth = SimpleNamespace(user_id="evidence-test-user", client=ProfileClient())
         no_evidence = {
             "reply": "Chưa đủ căn cứ y khoa để trả lời.",
@@ -235,7 +245,8 @@ class ChatbotScopeTests(unittest.TestCase):
         }
         with (
             patch("app.router.chatbot.daily_chatbot_quota.get", new=AsyncMock(return_value=1)),
-            patch("app.router.chatbot.daily_chatbot_quota.increment", quota_increment),
+            patch("app.router.chatbot.daily_chatbot_quota.reserve", quota_reserve),
+            patch("app.router.chatbot.daily_chatbot_quota.release", quota_refund),
             patch("app.router.chatbot.classify_message_scope", new=AsyncMock(return_value="IN_SCOPE")),
             patch("app.router.chatbot.analyze_and_chat", new=AsyncMock(return_value=no_evidence)),
         ):
@@ -246,7 +257,8 @@ class ChatbotScopeTests(unittest.TestCase):
         self.assertEqual(response.status, "INSUFFICIENT_DATA")
         self.assertEqual(response.reason_code, "MEDICAL_KNOWLEDGE_NOT_FOUND")
         self.assertEqual(response.remaining_questions_today, 2)
-        quota_increment.assert_not_awaited()
+        quota_reserve.assert_awaited_once()
+        quota_refund.assert_awaited_once_with("reservation")
 
 
 class ChatbotCharacterLimitTests(unittest.TestCase):

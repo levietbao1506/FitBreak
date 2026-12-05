@@ -16,35 +16,28 @@ class MissingColumnError(Exception):
     code = "42703"
 
 
-class MissingInsertColumnError(Exception):
-    code = "PGRST204"
-
-
-class MissingProfileTableColumn:
-    def select(self, _columns):
-        return self
-
-    def eq(self, _key, _value):
-        return self
-
-    def limit(self, _count):
-        return self
-
-    def execute(self):
-        return SimpleNamespace(data=[])
-
-    def upsert(self, *_args, **_kwargs):
-        raise MissingInsertColumnError("column nickname missing from schema cache")
-
-
 class FakeClient:
-    def table(self, name):
-        assert name == "profiles"
-        return MissingProfileTableColumn()
+    def __init__(self, code):
+        self.code = code
+
+    def rpc(self, name, params):
+        assert name == "fitbreak_initialize_profile"
+        assert params["p_user"] == "test-user"
+
+        def execute():
+            raise SimpleRpcError(self.code)
+
+        return SimpleNamespace(execute=execute)
 
 
-def test_create_profile_reports_missing_migration():
-    auth = SimpleNamespace(user_id="test-user", client=FakeClient())
+class SimpleRpcError(Exception):
+    def __init__(self, code):
+        self.code = code
+
+
+def test_create_profile_reports_missing_migration(monkeypatch):
+    monkeypatch.setattr("app.services.game_transactions.service_client", lambda: FakeClient("PGRST202"))
+    auth = SimpleNamespace(user_id="test-user")
     app.dependency_overrides[token_authorization] = lambda: auth
     try:
         with TestClient(app) as client:
@@ -95,7 +88,8 @@ class LegacyProfileTable:
         raise AssertionError("Existing profile must not be overwritten")
 
 
-def test_existing_legacy_profile_is_read_without_update():
+def test_existing_legacy_profile_is_read_without_update(monkeypatch):
+    monkeypatch.setattr("app.services.game_transactions.service_client", lambda: FakeClient("PT409"))
     table = LegacyProfileTable()
     auth = SimpleNamespace(user_id="test-user", client=SimpleNamespace(table=lambda _name: table))
     app.dependency_overrides[token_authorization] = lambda: auth

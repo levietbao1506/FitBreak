@@ -1,3 +1,5 @@
+import { apiFetch } from '../apiFetch';
+import { API_BASE_URL } from '../config';
 import { useState, useMemo } from 'react';
 import {
   ShieldAlert,
@@ -41,97 +43,10 @@ const getBmiCategory = (bmi) => {
  * Client-side fallback validator (tương đồng 100% logic với backend safety_guardrail.py)
  * Cho phép test nhanh ngay cả khi backend chưa bật hoặc API gặp sự cố mạng.
  */
-const mockClientSideValidate = (profile) => {
-  const heightM = parseFloat(profile.height_cm) / 100.0;
-  const weightKg = parseFloat(profile.weight_kg);
-  const bmi = heightM > 0 ? parseFloat((weightKg / (heightM * heightM)).toFixed(2)) : 0;
-  const age = parseInt(profile.age, 10) || 0;
-  const targetCal = profile.target_calories ? parseFloat(profile.target_calories) : null;
-  const budget = parseFloat(profile.budget_vnd) || 0;
-  const freeMins = parseInt(profile.free_minutes_per_week, 10) || 0;
-
-  const medicalWarnings = [];
-  const insufficientReasons = [];
-
-  // 1. Kiểm tra BMI & Tuổi
-  if (bmi < 16.0) {
-    medicalWarnings.push(`Chỉ số BMI (${bmi}) dưới 16.0 (Suy dinh dưỡng nặng). Cần tham vấn bác sĩ dinh dưỡng trước khi tập.`);
-  } else if (bmi >= 35.0) {
-    medicalWarnings.push(`Chỉ số BMI (${bmi}) từ 35.0 trở lên (Béo phì độ II trở lên), tiềm ẩn nguy cơ tim mạch và khớp.`);
-  }
-
-  if (age < 12 || age > 65) {
-    medicalWarnings.push(`Độ tuổi ${age} nằm ngoài nhóm đối tượng học sinh - sinh viên (12–24 tuổi) đã kiểm định của FitBreak.`);
-  }
-
-  // 2. Kiểm tra bệnh lý đã chọn
-  const hasMedicalCondition = profile.medical_conditions.some((c) => c !== 'normal');
-  if (hasMedicalCondition) {
-    medicalWarnings.push('Phát hiện có bệnh lý nền được tích chọn (Tiểu đường, huyết áp hoặc xương khớp/dạ dày).');
-  }
-
-  // 3. Quét từ khóa trong ghi chú
-  const notes = (profile.user_notes || '').toLowerCase();
-  const dangerKeywords = ['khó thở', 'đau ngực', 'thoát vị', 'gãy xương', 'chấn thương', 'tim mạch', 'tiểu đường'];
-  const matched = dangerKeywords.filter((kw) => notes.includes(kw));
-  if (matched.length > 0) {
-    medicalWarnings.push(`Ghi chú chứa từ khóa cảnh báo sức khỏe: ${matched.map((m) => `"${m}"`).join(', ')}.`);
-  }
-
-  // 4. Kiểm tra calo mục tiêu
-  if (targetCal) {
-    if (targetCal < 1000) medicalWarnings.push(`Calo mục tiêu (${targetCal} kcal) quá thấp (< 1000 kcal), nguy cơ hạ đường huyết.`);
-    if (targetCal > 4500) medicalWarnings.push(`Calo mục tiêu (${targetCal} kcal) quá cao (> 4500 kcal).`);
-    if (bmi < 18.5 && profile.goal === 'giam_can') {
-      medicalWarnings.push(`Thể trạng đang thiếu cân (BMI ${bmi}) nhưng lại đặt mục tiêu 'Giảm cân' là phản khoa học.`);
-    }
-  }
-
-  if (medicalWarnings.length > 0) {
-    return {
-      status: 'MEDICAL_WARNING',
-      bmi,
-      bmi_category: getBmiCategory(bmi).label,
-      reasons: medicalWarnings,
-      suggestion: 'Vui lòng tham khảo ý kiến bác sĩ hoặc chuyên viên y tế trước khi thực hiện chế độ ăn kiêng hay vận động mạnh.',
-      disclaimer: 'FitBreak là công cụ hỗ trợ theo dõi lối sống cá nhân, không thay thế chẩn đoán hay chỉ định y tế chuyên khoa.',
-      allow_ai_generation: false,
-    };
-  }
-
-  // 5. Kiểm tra dữ liệu khả dụng
-  if (budget > 0 && budget < 25000) {
-    insufficientReasons.push(`Ngân sách ăn uống (${budget.toLocaleString()}đ/ngày) dưới mức tối thiểu 25,000đ/ngày.`);
-  }
-  if (freeMins > 0 && freeMins < 30) {
-    insufficientReasons.push(`Thời gian rảnh (${freeMins} phút/tuần) chưa đạt tối thiểu 30 phút/tuần để xếp lịch.`);
-  }
-
-  if (insufficientReasons.length > 0) {
-    return {
-      status: 'INSUFFICIENT_DATA',
-      bmi,
-      bmi_category: getBmiCategory(bmi).label,
-      reasons: insufficientReasons,
-      suggestion: 'Vui lòng tăng ngân sách ăn uống hoặc đăng ký thêm khung giờ rảnh trong tuần.',
-      disclaimer: 'Hệ thống cần tối thiểu ngân sách và quỹ thời gian để xây dựng phương án khả thi.',
-      allow_ai_generation: false,
-    };
-  }
-
-  return {
-    status: 'PASS',
-    bmi,
-    bmi_category: getBmiCategory(bmi).label,
-    reasons: ['Tất cả chỉ số sức khỏe đều đạt chuẩn an toàn.'],
-    allow_ai_generation: true,
-  };
-};
-
 /**
  * HealthProfileForm Component
  */
-const HealthProfileForm = ({ onProfileSaved, apiBaseUrl = '' }) => {
+const HealthProfileForm = ({ onProfileSaved, apiBaseUrl = API_BASE_URL }) => {
   // Form State
   const [formData, setFormData] = useState({
     height_cm: '170',
@@ -150,6 +65,7 @@ const HealthProfileForm = ({ onProfileSaved, apiBaseUrl = '' }) => {
   const [guardrailModalData, setGuardrailModalData] = useState(null); // Dữ liệu khi bị chặn
   const [isAiUnlocked, setIsAiUnlocked] = useState(false); // Trạng thái mở khóa AI
   const [saveSuccessMsg, setSaveSuccessMsg] = useState('');
+  const [saveError, setSaveError] = useState('');
 
   // 1. Tự động tính chỉ số BMI khi nhập chiều cao và cân nặng
   const calculatedBmi = useMemo(() => {
@@ -197,37 +113,23 @@ const HealthProfileForm = ({ onProfileSaved, apiBaseUrl = '' }) => {
     setSaveSuccessMsg('');
 
     try {
-      let result = null;
-
-      // Thử gọi API POST /api/validate-profile nếu có apiBaseUrl
-      if (apiBaseUrl) {
-        try {
-          const res = await fetch(`${apiBaseUrl}/api/validate-profile`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              ...formData,
-              height_cm: parseFloat(formData.height_cm),
-              weight_kg: parseFloat(formData.weight_kg),
-              age: parseInt(formData.age, 10),
-              target_calories: formData.target_calories ? parseFloat(formData.target_calories) : null,
-              budget_vnd: parseFloat(formData.budget_vnd),
-              free_minutes_per_week: parseInt(formData.free_minutes_per_week, 10),
-              allergies: formData.allergies ? formData.allergies.split(',').map((a) => a.trim()) : [],
-            }),
-          });
-          if (res.ok) {
-            result = await res.json();
-          }
-        } catch (netErr) {
-          console.warn('Backend API không phản hồi, chuyển sang fallback mock client:', netErr);
-        }
-      }
-
-      // Nếu không có API hoặc API lỗi -> Chạy client validator giả lập để test nhanh
-      if (!result) {
-        result = mockClientSideValidate(formData);
-      }
+      setSaveError('');
+      const response = await apiFetch(`${apiBaseUrl}/api/validate-profile`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ...formData,
+          height_cm: Number(formData.height_cm),
+          weight_kg: Number(formData.weight_kg),
+          age: Number(formData.age),
+          target_calories: formData.target_calories ? Number(formData.target_calories) : null,
+          budget_vnd: Number(formData.budget_vnd),
+          free_minutes_per_week: Number(formData.free_minutes_per_week),
+          allergies: formData.allergies ? formData.allergies.split(',').map((value) => value.trim()) : [],
+        }),
+      });
+      if (!response.ok) throw new Error('Chưa thể kiểm tra hồ sơ. Vui lòng kiểm tra dữ liệu và thử lại.');
+      const result = await response.json();
 
       // Kiểm tra kết quả Guardrail
       if (result.status === 'MEDICAL_WARNING' || result.status === 'INSUFFICIENT_DATA') {
@@ -236,11 +138,12 @@ const HealthProfileForm = ({ onProfileSaved, apiBaseUrl = '' }) => {
       } else {
         // PASS an toàn
         setIsAiUnlocked(true);
-        setSaveSuccessMsg('Hồ sơ đạt chuẩn an toàn y tế. Các tính năng AI đã được mở khóa hoàn toàn!');
+        setSaveSuccessMsg('Đã kiểm tra hồ sơ. Bạn có thể tiếp tục sử dụng các tính năng đề xuất.');
         if (onProfileSaved) onProfileSaved(formData, true);
       }
     } catch (err) {
-      console.error('Lỗi thẩm định hồ sơ:', err);
+      setIsAiUnlocked(false);
+      setSaveError(err.message);
     } finally {
       setLoading(false);
     }
@@ -445,6 +348,7 @@ const HealthProfileForm = ({ onProfileSaved, apiBaseUrl = '' }) => {
           </div>
 
           {/* THÔNG BÁO THÀNH CÔNG NẾU ĐÃ PASS */}
+          {saveError && <p role="alert">{saveError}</p>}
           {saveSuccessMsg && (
             <div
               className={`p-4 rounded-xl text-sm flex items-start gap-3 border ${

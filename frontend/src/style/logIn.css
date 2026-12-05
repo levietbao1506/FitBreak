@@ -1,8 +1,8 @@
 /* ==========================================================================
-   FITBREAK AUTHENTICATION - LOGIN VIEW (EDITORIAL CLINICAL SYSTEM)
+   VITALAB AUTHENTICATION - LOGIN VIEW (EDITORIAL CLINICAL SYSTEM)
    ========================================================================== */
 
-.login-fitbreak-login-page {
+.login-vitalab-login-page {
   min-height: 100vh;
   width: 100%;
   display: flex;
@@ -14,7 +14,7 @@
   font-family: var(--font-sans);
 }
 
-.login-fitbreak-content-wrapper {
+.login-vitalab-content-wrapper {
   width: 100%;
   max-width: 1080px;
   display: flex;
@@ -24,7 +24,7 @@
 }
 
 /* Left Hero Branding Section */
-.login-fitbreak-logo-section {
+.login-vitalab-logo-section {
   flex: 1;
   display: flex;
   flex-direction: column;
@@ -47,7 +47,7 @@
   text-transform: uppercase;
 }
 
-.login-fitbreak-logo {
+.login-vitalab-logo {
   font-size: 3.2rem;
   font-weight: 800;
   letter-spacing: -0.04em;
@@ -284,11 +284,11 @@
 }
 
 @media (max-width: 900px) {
-  .login-fitbreak-content-wrapper {
+  .login-vitalab-content-wrapper {
     flex-direction: column;
     gap: 36px;
   }
-  .login-fitbreak-logo-section {
+  .login-vitalab-logo-section {
     text-align: center;
     align-items: center;
   }

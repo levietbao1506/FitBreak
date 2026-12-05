@@ -1,4 +1,5 @@
 import os
+import asyncio
 import uuid
 import tempfile
 import logging
@@ -7,7 +8,9 @@ from pathlib import Path
 from datetime import date
 from fastapi import APIRouter, Depends, Header, HTTPException, status, UploadFile, File
 from fastapi.responses import FileResponse
+from starlette.concurrency import run_in_threadpool
 from app.core.database import supabase
+from app.services.game_transactions import game_transaction
 from app.core.token_authorization import require_admin, token_authorization, tokenAuthorization
 from app.schemas.chatbot import ChatBotRequest, ChatBotResponse, ProfileUpdateProposal, ConfirmProposalRequest
 from app.services.chatbot_agent import (
@@ -77,19 +80,22 @@ async def ask_health_chatbot(
     if not user_id:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User unauthorized")
 
-    # 1. Giới hạn trực tiếp theo độ dài chuỗi: tối đa 100 ký tự.
     message = payload.message.strip()
-    character_count = len(message)
-    if character_count > 99:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Câu hỏi quá dài ({character_count} ký tự). Giới hạn tối đa 100 ký tự mỗi câu hỏi."
-        )
+    if not message:
+        raise HTTPException(status_code=422, detail="Vui lòng nhập câu hỏi.")
 
     message = scrub_symptom(message)
 
     # 2. Ràng buộc số lượng câu hỏi trong ngày: Tối đa 3 câu/ngày
-    current_count = 0 if live_eval_trace.get() is not None else await daily_chatbot_quota.get(user_id)
+    is_eval = live_eval_trace.get() is not None
+    current_count = 0
+    if not is_eval:
+        try:
+            current_count = await daily_chatbot_quota.get(user_id)
+        except HTTPException:
+            if not (is_emergency_message(message) or is_active_asthma_exercise_question(message)):
+                raise
+            current_count = DAILY_LIMIT
     # Cấp cứu được chặn bằng quy tắc xác định để không phụ thuộc vào độ trễ của model.
     if is_emergency_message(message):
         agent_output = emergency_result()
@@ -121,8 +127,27 @@ async def ask_health_chatbot(
             allow_ai_generation=False,
         )
 
-    # Dùng model hiểu ngữ nghĩa thay cho bộ lọc từ khóa cứng. Câu ngoài phạm vi
-    # vẫn được chặn trước truy vấn hồ sơ/RAG và không trừ lượt hỏi.
+    reservation = None
+    reserved_count = current_count
+    if not is_eval:
+        reservation, reserved_count = await daily_chatbot_quota.reserve(user_id, DAILY_LIMIT)
+    consumed = False
+    try:
+        async with asyncio.timeout(55):
+            response = await _answer_health_message(auth_data, user_id, message, current_count)
+        consumed = response.status == "PASS"
+        if consumed:
+            response.remaining_questions_today = max(0, DAILY_LIMIT - reserved_count)
+        return response
+    except TimeoutError as exc:
+        raise HTTPException(status_code=504, detail="Dịch vụ tư vấn phản hồi quá chậm.") from exc
+    finally:
+        if reservation is not None and not consumed:
+            await daily_chatbot_quota.release(reservation)
+
+
+async def _answer_health_message(auth_data, user_id, message, current_count):
+    # Scope checks run before the profile/RAG. Unanswered requests release the reservation.
     try:
         scope_status = await classify_message_scope(message)
     except OutOfMedicalScopeError:
@@ -146,7 +171,7 @@ async def ask_health_chatbot(
             allow_ai_generation=False,
         )
     except Exception as exc:
-        logger.warning("Không thể phân loại phạm vi bằng model; tiếp tục theo luồng an toàn: %s", exc)
+        logger.warning("Scope provider unavailable (%s)", type(exc).__name__)
         scope_status = "IN_SCOPE"
 
     if scope_status == "OUT_OF_SCOPE":
@@ -160,20 +185,16 @@ async def ask_health_chatbot(
             allow_ai_generation=False,
         )
 
-    if current_count >= DAILY_LIMIT and live_eval_trace.get() is None:
-        raise HTTPException(
-            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            detail="Bạn đã sử dụng hết 3 lượt tư vấn miễn phí hôm nay. Vui lòng quay lại vào ngày mai!"
-        )
-
     # 3. Lấy profile hiện tại từ Supabase (dùng auth_data.client đã xác thực JWT)
     try:
-        profile_res = auth_data.client.table("profiles").select("bmi,tdee,allergies").eq("id", user_id).execute()
+        query = auth_data.client.table("profiles").select("bmi,tdee,allergies").eq("id", user_id)
+        profile_res = await run_in_threadpool(query.execute)
     except Exception as exc:
         # Some deployed schemas predate the optional allergies column.
         if str(getattr(exc, "code", "")) != "42703" or "allergies" not in str(exc):
             raise
-        profile_res = auth_data.client.table("profiles").select("bmi,tdee").eq("id", user_id).execute()
+        query = auth_data.client.table("profiles").select("bmi,tdee").eq("id", user_id)
+        profile_res = await run_in_threadpool(query.execute)
     user_profile = profile_res.data[0] if (profile_res.data and len(profile_res.data) > 0) else {}
 
     # 4. Gửi qua AI Agent phân tích
@@ -182,11 +203,6 @@ async def ask_health_chatbot(
         user_profile=user_profile,
         scope_status=scope_status,
     )
-
-    # Chỉ trừ lượt khi hệ thống thực sự tạo được câu trả lời đã kiểm chứng.
-    if agent_output.get("status", "PASS") == "PASS" and live_eval_trace.get() is None:
-        current_count = await daily_chatbot_quota.increment(user_id)
-    remaining = max(0, DAILY_LIMIT - current_count)
 
     # 5. Xây dựng đề xuất cập nhật nếu AI phát hiện thông tin mới
     proposal = None
@@ -208,7 +224,7 @@ async def ask_health_chatbot(
 
     return ChatBotResponse(
         reply=agent_output.get("reply", "Trợ lý FitBreak đã ghi nhận thông tin của bạn."),
-        remaining_questions_today=remaining,
+        remaining_questions_today=max(0, DAILY_LIMIT - current_count),
         proposal=proposal,
         retrieved_chunks=agent_output.get("retrieved_chunks", []),
         status=agent_output.get("status", "PASS"),
@@ -248,7 +264,7 @@ async def live_evaluate_chatbot(
         live_eval_trace.reset(trace_token)
 
 @router.post("/confirm-update")
-async def confirm_profile_update(
+def confirm_profile_update(
     payload: ConfirmProposalRequest,
     auth_data: tokenAuthorization = Depends(token_authorization)
 ):
@@ -272,85 +288,24 @@ async def confirm_profile_update(
     elif payload.level_of_physical_activity is not None:
         update_fields["level_of_physical_activity"] = payload.level_of_physical_activity
 
-    status_saved = True
-    try:
-        auth_data.client.table("profiles").update(update_fields).eq("id", user_id).execute()
-    except Exception as exc:
-        # The deployed profiles schema can lack status_flag/status_note while
-        # still supporting the two confirmed, derived recommendation fields.
-        if str(getattr(exc, "code", "")) != "42703" or not any(
-            field in str(exc) for field in ("status_flag", "status_note")
-        ):
-            raise
-        supported_fields = {
-            key: value for key, value in update_fields.items()
-            if key in ("food_recommendation", "level_of_physical_activity")
-        }
-        if not supported_fields:
-            raise HTTPException(status_code=503, detail="Hồ sơ chưa hỗ trợ lưu trạng thái đề xuất.")
-        auth_data.client.table("profiles").update(supported_fields).eq("id", user_id).execute()
-        update_fields = supported_fields
-        status_saved = False
-
-    # Đồng bộ nhãn trạng thái; giữ nguyên các cờ cũ nếu thẻ không đề xuất thay đổi cờ.
-    active_flags = payload.health_flags
-    health_state_saved = False
-    try:
-        if active_flags is None:
-            existing_state = auth_data.client.table("health_states").select(
-                "active_health_flags"
-            ).eq("user_id", user_id).limit(1).execute()
-            active_flags = (
-                existing_state.data[0].get("active_health_flags") or []
-                if existing_state.data else []
-            )
-        state = {
-            "user_id": user_id,
-            "status_flag": payload.status_flag,
-            "active_health_flags": active_flags,
-        }
-        auth_data.client.table("health_states").upsert(state, on_conflict="user_id").execute()
-        health_state_saved = True
-    except Exception as exc:
-        logger.info("Optional health_states summary unavailable: %s", type(exc).__name__)
-
+    game_transaction(
+        "fitbreak_confirm_health_update", user_id, p_update=update_fields, p_flags=payload.health_flags,
+    )
     return {
         "success": True,
-        "message": (
-            "Đã cập nhật hồ sơ cá nhân hóa thành công!"
-            if health_state_saved else
-            "Đã cập nhật hồ sơ; chưa đồng bộ được bảng trạng thái sức khỏe."
-        ),
+        "message": "Đã cập nhật hồ sơ cá nhân hóa thành công.",
         "updated": update_fields,
-        "active_health_flags": active_flags,
-        "status_saved": status_saved or health_state_saved,
-        "health_state_saved": health_state_saved,
+        "status_saved": True,
+        "health_state_saved": True,
     }
 
 
 @router.delete("/health-flags")
-async def clear_active_health_flags(
+def clear_active_health_flags(
     auth_data: tokenAuthorization = Depends(token_authorization),
 ):
     """Gỡ bỏ trạng thái cảnh báo sức khỏe khi chỉ số người dùng đã ổn định."""
-    user_id = auth_data.user_id
-    try:
-        auth_data.client.table("profiles").update(
-            {"status_flag": "maintain_activity", "status_note": "Chỉ số sức khỏe ổn định"}
-        ).eq("id", user_id).execute()
-    except Exception:
-        pass
-    try:
-        auth_data.client.table("health_states").upsert(
-            {
-                "user_id": user_id,
-                "active_health_flags": [],
-                "status_flag": "maintain_activity",
-            },
-            on_conflict="user_id",
-        ).execute()
-    except Exception:
-        pass
+    game_transaction("fitbreak_clear_health_flags", auth_data.user_id)
     return {"success": True, "active_health_flags": []}
 
 
@@ -402,11 +357,11 @@ async def ingest_medical_document(
 
     object_name = f"uploads/{uuid.uuid4().hex}{ext}"
     try:
-        stored_remotely = persist_medical_document(object_name, content, file.content_type)
+        stored_remotely = await run_in_threadpool(persist_medical_document, object_name, content, file.content_type)
         with tempfile.TemporaryDirectory(prefix="fitbreak-ingest-") as temp_dir:
             save_path = Path(temp_dir) / filename
-            save_path.write_bytes(content)
-            res = ingest_new_medical_document(save_path)
+            await run_in_threadpool(save_path.write_bytes, content)
+            res = await run_in_threadpool(ingest_new_medical_document, save_path)
         return {
             "success": True,
             "message": "Đã nạp và phân mảnh thành công tài liệu y khoa.",

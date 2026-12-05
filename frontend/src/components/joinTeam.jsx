@@ -1,3 +1,4 @@
+import { apiFetch, getToken } from '../apiFetch';
 import { API_BASE_URL } from '../config';
 import { useState, useEffect } from 'react';
 import "../style/joinTeam.css";
@@ -13,9 +14,9 @@ const JoinTeam = () => {
   const fetchTeamMembers = async () => {
     try {
       setLoading(true);
-      const token = localStorage.getItem('token');
+      const token = getToken();
 
-      const response = await fetch(`${API_BASE_URL}/get-team`, {
+      const response = await apiFetch(`${API_BASE_URL}/get-team`, {
         method: 'GET',
         headers: {
           'Content-Type': 'application/json',
@@ -38,7 +39,7 @@ const JoinTeam = () => {
 
       const data = await response.json();
       setTeamMembers(Array.isArray(data) ? data : [data]);
-      const codeResponse = await fetch(`${API_BASE_URL}/my-team-code`, {
+      const codeResponse = await apiFetch(`${API_BASE_URL}/my-team-code`, {
         headers: { Authorization: `Bearer ${token}` },
       });
       if (codeResponse.ok) setMyTeamCode((await codeResponse.json()).invite_code);
@@ -63,9 +64,9 @@ const JoinTeam = () => {
 
     try {
       setJoining(true);
-      const token = localStorage.getItem('token');
+      const token = getToken();
 
-      const response = await fetch(`${API_BASE_URL}/join-team`, {
+      const response = await apiFetch(`${API_BASE_URL}/join-team`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

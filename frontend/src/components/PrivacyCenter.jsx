@@ -1,3 +1,4 @@
+import { apiFetch, getToken, clearSession } from '../apiFetch';
 import React, { useState } from 'react';
 import {
   ShieldCheck,
@@ -12,7 +13,7 @@ import {
 import { API_BASE_URL } from '../config';
 import '../style/privacyCenter.css';
 
-const PrivacyCenter = ({ onAccountDeleted }) => {
+const PrivacyCenter = ({ onAccountDeleted, onHealthDataCleared }) => {
   const [exportData, setExportData] = useState(null);
   const [viewMode, setViewMode] = useState('table'); // 'table' | 'json'
   const [loadingExport, setLoadingExport] = useState(false);
@@ -26,8 +27,7 @@ const PrivacyCenter = ({ onAccountDeleted }) => {
 
   const getAuthHeaders = () => {
     const token =
-      localStorage.getItem('access_token') ||
-      localStorage.getItem('token') ||
+      getToken() ||
       sessionStorage.getItem('access_token') ||
       '';
     return {
@@ -41,16 +41,28 @@ const PrivacyCenter = ({ onAccountDeleted }) => {
     setLoadingExport(true);
     setStatusMessage(null);
     try {
-      const res = await fetch(`${API_BASE_URL}/api/privacy/export`, {
-        method: 'GET',
-        headers: getAuthHeaders(),
-      });
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        throw new Error(err.detail || 'Không thể tải dữ liệu cá nhân.');
+      let offset = 0;
+      let result = null;
+      while (offset !== null) {
+        const res = await apiFetch(`${API_BASE_URL}/api/privacy/export?offset=${offset}`, {
+          headers: getAuthHeaders(),
+        });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          throw new Error(err.detail || 'Không thể tải dữ liệu cá nhân.');
+        }
+        const page = await res.json();
+        if (!result) result = { ...page, data: {} };
+        for (const [key, rows] of Object.entries(page.data)) {
+          (result.data[key] ??= []).push(...rows);
+        }
+        if (page.next_offset !== null && page.next_offset <= offset) {
+          throw new Error('Không thể xác nhận dữ liệu xuất đã đầy đủ.');
+        }
+        offset = page.next_offset ?? null;
       }
-      const data = await res.json();
-      setExportData(data);
+      delete result.next_offset;
+      setExportData(result);
       setStatusMessage({
         type: 'success',
         text: 'Đã tải dữ liệu cá nhân thành công.',
@@ -75,7 +87,7 @@ const PrivacyCenter = ({ onAccountDeleted }) => {
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   // Chức năng 2: Xóa dữ liệu sức khỏe (Clear Health Logs)
@@ -83,7 +95,7 @@ const PrivacyCenter = ({ onAccountDeleted }) => {
     setLoadingClear(true);
     setStatusMessage(null);
     try {
-      const res = await fetch(`${API_BASE_URL}/api/privacy/health-logs`, {
+      const res = await apiFetch(`${API_BASE_URL}/api/privacy/health-logs`, {
         method: 'DELETE',
         headers: getAuthHeaders(),
       });
@@ -95,16 +107,8 @@ const PrivacyCenter = ({ onAccountDeleted }) => {
       setShowClearModal(false);
 
       // Cập nhật lại state UI ngay lập tức
-      if (exportData) {
-        setExportData((prev) => ({
-          ...prev,
-          data: {
-            ...prev.data,
-            vitals: [],
-            health_states: [],
-          },
-        }));
-      }
+      setExportData(null);
+      onHealthDataCleared?.();
 
       setStatusMessage({
         type: 'success',
@@ -125,7 +129,7 @@ const PrivacyCenter = ({ onAccountDeleted }) => {
     setLoadingDelete(true);
     setStatusMessage(null);
     try {
-      const res = await fetch(`${API_BASE_URL}/api/privacy/account`, {
+      const res = await apiFetch(`${API_BASE_URL}/api/privacy/account`, {
         method: 'DELETE',
         headers: getAuthHeaders(),
       });
@@ -134,7 +138,7 @@ const PrivacyCenter = ({ onAccountDeleted }) => {
         throw new Error(err.detail || 'Không thể xóa vĩnh viễn tài khoản.');
       }
 
-      localStorage.clear();
+      clearSession();
       sessionStorage.clear();
       setShowDeleteModal(false);
 

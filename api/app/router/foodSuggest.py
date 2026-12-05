@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException
 from datetime import date
+from starlette.concurrency import run_in_threadpool
 from app.schemas.foodSuggestResponse import FoodSuggestResponse
 from app.schemas.foodSuggestRequest import FoodSuggestRequest
 from app.core.rate_limiter import RateLimiter
@@ -27,7 +28,8 @@ router = APIRouter()
     response_model=FoodSuggestResponse,
     dependencies=[Depends(RateLimiter(times=5, seconds=60, scope="food-suggest"))],
 )
-@router.post("/api/suggest-meal", response_model=FoodSuggestResponse)
+@router.post("/api/suggest-meal", response_model=FoodSuggestResponse,
+             dependencies=[Depends(RateLimiter(times=5, seconds=60, scope="food-suggest"))])
 async def food_suggest(
     req: FoodSuggestRequest,
     token: tokenAuthorization = Depends(token_authorization),
@@ -38,19 +40,19 @@ async def food_suggest(
         # Không phụ thuộc hoàn toàn vào payload của frontend. Component có thể
         # được submit trước khi request tải profile hoàn tất, trong khi hồ sơ
         # Supabase thực tế đã có đủ dữ liệu.
-        profile_response = (
-            token.client.table("profiles")
-            .select("*")
-            .eq("id", token.user_id)
-            .execute()
-        )
+        profile_query = token.client.table("profiles").select("*").eq("id", token.user_id)
+        try:
+            profile_response = await run_in_threadpool(profile_query.execute)
+        except Exception as exc:
+            raise HTTPException(status_code=503, detail="Chưa thể đọc hồ sơ dinh dưỡng.") from exc
         profile = profile_response.data[0] if profile_response.data else {}
         activity_minutes = {1: 60, 2: 120, 3: 180}
 
         height_cm = req.height_cm if req.height_cm is not None else profile.get("height")
         weight_kg = req.weight_kg if req.weight_kg is not None else profile.get("weight")
-        age = req.age if req.age is not None else (
-            date.today().year - int(profile["birth_year"]) if profile.get("birth_year") else None
+        age = (
+            date.today().year - int(profile["birth_year"])
+            if profile.get("birth_year") else profile.get("age", req.age)
         )
         free_minutes = req.free_minutes_per_week
         if free_minutes is None:
@@ -136,17 +138,17 @@ async def food_suggest(
         # Đọc active_health_flags từ health_states (fallback sang status_flag trên profiles)
         active_flags = []
         try:
-            hs_res = (
+            query = (
                 token.client.table("health_states")
                 .select("active_health_flags, status_flag")
                 .eq("user_id", token.user_id)
                 .limit(1)
-                .execute()
             )
+            hs_res = await run_in_threadpool(query.execute)
             if hs_res.data:
                 active_flags = hs_res.data[0].get("active_health_flags") or []
-        except Exception:
-            active_flags = []
+        except Exception as exc:
+            raise HTTPException(status_code=503, detail="Chưa thể xác minh trạng thái sức khỏe để tạo thực đơn.") from exc
 
         if not active_flags and profile.get("status_flag") == "restrict_heavy_exercise":
             active_flags = ["high_blood_pressure"]
@@ -182,6 +184,10 @@ async def food_suggest(
         return FoodSuggestResponse(success=True, result=result)
     except HTTPException:
         raise
+    except RequestTimeoutError as exc:
+        raise HTTPException(status_code=504, detail="Dịch vụ tạo thực đơn phản hồi quá chậm.") from exc
+    except (AIModelOfflineException, ModelNotFoundError) as exc:
+        raise HTTPException(status_code=503, detail="Dịch vụ tạo thực đơn tạm thời không khả dụng.") from exc
     except InvalidResponseError:
         return FoodSuggestResponse(
             success=False,

@@ -5,6 +5,7 @@ import unicodedata
 from typing import Dict, Any, Optional
 
 from app.core.ollama_client import generate_chat
+from starlette.concurrency import run_in_threadpool
 from app.services.clinical_rag import InsufficientMedicalEvidenceError, retrieve_medical_docs, _approved_source_is_usable
 from app.services.knowledge_ingestor import DEFAULT_KNOWLEDGE_DIR, default_ingestor, load_source_catalog
 from app.services.pii_scrubber import anonymous_health_json, scrub_symptom
@@ -462,7 +463,7 @@ async def run_clinical_advisor(
 ) -> str:
     """Agent 1: Clinical AI Advisor (RAG-First, Markdown only)."""
     user_message = scrub_symptom(user_message)
-    retrieved_docs = retrieve_medical_docs(user_message, top_k=2)
+    retrieved_docs = await run_in_threadpool(retrieve_medical_docs, user_message, top_k=2)
     profile_formatted = anonymous_health_json(user_profile, user_message)
 
     prompt = CLINICAL_ADVISOR_PROMPT_TEMPLATE.format(
@@ -680,7 +681,7 @@ async def analyze_and_chat(
             "proposed_updates": None,
         }
     except Exception as e:
-        logger.error(f"Multi-Agent Telehealth execution error: {e}", exc_info=True)
+        logger.error("Multi-agent processing failed (%s)", type(e).__name__)
         fallback_reply = (
             "**Chưa đủ căn cứ y khoa để trả lời**\n\n"
             "FitBreak không thể truy xuất và kiểm chứng tài liệu y khoa vào lúc này, "

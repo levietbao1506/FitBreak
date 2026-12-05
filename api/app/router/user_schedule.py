@@ -1,6 +1,7 @@
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from app.core.database import service_client
 
 from app.core.token_authorization import tokenAuthorization, token_authorization
 from app.schemas.userSchedule import UserScheduleUpsert
@@ -10,7 +11,7 @@ router = APIRouter(prefix="/user-schedules")
 
 
 @router.get("/me")
-async def get_my_schedule(
+def get_my_schedule(
     token: tokenAuthorization = Depends(token_authorization),
 ):
     try:
@@ -34,7 +35,7 @@ async def get_my_schedule(
 
 
 @router.put("/me")
-async def save_my_schedule(
+def save_my_schedule(
     data: UserScheduleUpsert,
     token: tokenAuthorization = Depends(token_authorization),
 ):
@@ -42,11 +43,11 @@ async def save_my_schedule(
         payload = {
             "user_id": token.user_id,
             "selected_time_slots": data.selected_time_slots,
-            "workout_schedule": data.workout_schedule,
+            "workout_schedule": data.model_dump(mode="json", exclude_none=True)["workout_schedule"],
             "updated_at": datetime.now(timezone.utc).isoformat(),
         }
         response = (
-            token.client.table("user_schedules")
+            service_client().table("user_schedules")
             .upsert(payload, on_conflict="user_id")
             .execute()
         )

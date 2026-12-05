@@ -1,3 +1,4 @@
+import { apiFetch, getToken } from '../apiFetch';
 import { API_BASE_URL } from '../config';
 import { useState } from 'react';
 import '../style/createProfile.css';
@@ -39,11 +40,11 @@ const CreateProfile = ({ user, onCreateProfileSuccess }) => {
     };
 
     try {
-      const response = await fetch(`${API_BASE_URL}/profiles/create-profile`, {
+      const response = await apiFetch(`${API_BASE_URL}/profiles/create-profile`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${localStorage.getItem('token')}`,
+          'Authorization': `Bearer ${getToken()}`,
         },
         body: JSON.stringify(payload),
       });
@@ -81,7 +82,7 @@ const CreateProfile = ({ user, onCreateProfileSuccess }) => {
             <span className="create-profile-avatar-emoji">🐉</span>
           </div>
           <div className="create-profile-user-stats-summary">
-            <h3 className="create-profile-user-display-name">Chiến binh FitBreak</h3>
+            <h3 className="create-profile-user-display-name">Chiến binh VitaLab</h3>
 
             <div className="create-profile-stat-row">
               <span className="create-profile-stat-icon">❤️</span>

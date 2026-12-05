@@ -1,3 +1,4 @@
+import { apiFetch, getToken } from '../apiFetch';
 import { API_BASE_URL } from '../config';
 import { useState, useEffect } from 'react';
 import "../style/foodSuggestForm.css";
@@ -23,10 +24,10 @@ const FoodSuggest = () => {
     useEffect(() => {
         const fetchUserProfile = async () => {
             try {
-                const token = localStorage.getItem('token');
+                const token = getToken();
                 let data = null;
                 if (token) {
-                    const res = await fetch(`${API_BASE_URL}/profiles/me`, {
+                    const res = await apiFetch(`${API_BASE_URL}/profiles/me`, {
                         headers: {
                             'Authorization': `Bearer ${token}`,
                         },
@@ -37,7 +38,7 @@ const FoodSuggest = () => {
                 }
 
                 if (!data) {
-                    const fallbackRes = await fetch(`${API_BASE_URL}/profile`, {
+                    const fallbackRes = await apiFetch(`${API_BASE_URL}/profile`, {
                         headers: {
                             'Authorization': `Bearer ${token}`,
                         },
@@ -167,11 +168,11 @@ const FoodSuggest = () => {
         };
 
         try {
-            const response = await fetch(`${API_BASE_URL}/food-suggest`, {
+            const response = await apiFetch(`${API_BASE_URL}/food-suggest`, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${localStorage.getItem('token')}`,
+                    'Authorization': `Bearer ${getToken()}`,
                 },
                 body: JSON.stringify(payload),
             });

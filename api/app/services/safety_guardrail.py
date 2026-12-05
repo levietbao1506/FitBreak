@@ -67,22 +67,22 @@ UNACCENTED_KEYWORD_MAP = {kw: strip_accents(kw) for kw in MEDICAL_KEYWORDS}
 class UserHealthInput(BaseModel):
     """Schema dữ liệu đầu vào về tình trạng sức khỏe và mục tiêu của người dùng."""
 
-    height_cm: float = Field(..., gt=0, description="Chiều cao tính bằng cm")
-    weight_kg: float = Field(..., gt=0, description="Cân nặng tính bằng kg")
+    height_cm: float = Field(..., gt=0, allow_inf_nan=False, description="Chiều cao tính bằng cm")
+    weight_kg: float = Field(..., gt=0, allow_inf_nan=False, description="Cân nặng tính bằng kg")
     age: int = Field(..., description="Tuổi của người dùng")
-    goal: str = Field(..., description="Mục tiêu: 'giam_can', 'tang_co', 'duy_tri'")
+    goal: str = Field(..., max_length=120, description="Mục tiêu: 'giam_can', 'tang_co', 'duy_tri'")
     target_calories: Optional[float] = Field(
-        default=None, description="Calo mục tiêu/ngày (nếu có)"
+        default=None, allow_inf_nan=False, description="Calo mục tiêu/ngày (nếu có)"
     )
-    budget_vnd: float = Field(..., ge=0, description="Ngân sách ăn uống mỗi ngày (VNĐ)")
+    budget_vnd: float = Field(..., ge=0, allow_inf_nan=False, description="Ngân sách ăn uống mỗi ngày (VNĐ)")
     allergies: List[str] = Field(
-        default_factory=list, description="Danh sách các dị ứng thức ăn"
+        default_factory=list, max_length=30, description="Danh sách các dị ứng thức ăn"
     )
     medical_conditions: List[str] = Field(
-        default_factory=list, description="Các bệnh lý người dùng đã tick chọn trên UI"
+        default_factory=list, max_length=30, description="Các bệnh lý người dùng đã tick chọn trên UI"
     )
     user_notes: Optional[str] = Field(
-        default="", description="Ghi chú tự do do người dùng nhập vào"
+        default="", max_length=2000, description="Ghi chú tự do do người dùng nhập vào"
     )
     free_minutes_per_week: int = Field(
         ..., ge=0, description="Tổng số phút rảnh trong tuần để tập luyện"

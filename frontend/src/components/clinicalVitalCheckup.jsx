@@ -1,8 +1,8 @@
+import { apiFetch } from '../apiFetch';
 import React, { useState } from 'react';
 import { API_BASE_URL } from '../config';
 import MedicalDisclaimerModal, { AI_HEALTH_CONSENT_KEY } from './MedicalDisclaimerModal';
 import DisclaimerBanner from './DisclaimerBanner';
-import { DeterministicBadge, AiTransparencyBadge } from './AiTransparencyBadge';
 import '../style/clinicalCheckup.css';
 
 /**
@@ -60,25 +60,8 @@ const ClinicalVitalCheckup = ({ user, onCheckupSuccess }) => {
     if (medicalData.spo2_index !== '') payload.spo2_index = Number(medicalData.spo2_index);
 
     try {
-      let token = localStorage.getItem('access_token') || localStorage.getItem('token');
-      if (!token && user) {
-        token = user.access_token || user.token;
-      }
-      if (!token) {
-        try {
-          const cached = JSON.parse(localStorage.getItem('user') || '{}');
-          token = cached?.access_token || cached?.token;
-        } catch {
-          // ignore invalid JSON
-        }
-      }
-
-      const headers = { 'Content-Type': 'application/json' };
-      if (token) {
-        headers['Authorization'] = `Bearer ${token}`;
-      }
-
-      const response = await fetch(`${API_BASE_URL}/profiles/medical-checkup`, {
+      const headers = { "Content-Type": "application/json" };
+      const response = await apiFetch(`${API_BASE_URL}/profiles/medical-checkup`, {
         method: 'POST',
         credentials: 'include',
         headers,
@@ -93,7 +76,9 @@ const ClinicalVitalCheckup = ({ user, onCheckupSuccess }) => {
 
       const normalizedResult = data.result || data;
       setMedicalResult(normalizedResult);
-      if (onCheckupSuccess) {
+      if (data.saved === false) {
+        setError(data.message || 'Đã phân tích, nhưng chưa thể cập nhật hồ sơ.');
+      } else if (onCheckupSuccess) {
         onCheckupSuccess(normalizedResult);
       }
     } catch (err) {

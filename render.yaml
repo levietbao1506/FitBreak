@@ -3,7 +3,7 @@ services:
     name: fitbreak
     runtime: docker
     dockerfilePath: ./Dockerfile
-    healthCheckPath: /health
+    healthCheckPath: /ready
     envVars:
       - key: APP_ENV
         value: production
@@ -13,8 +13,8 @@ services:
         value: "true"
       - key: COOKIE_SAMESITE
         value: none
-      - key: TRUST_PROXY_HEADERS
-        value: "true"
+      - key: FORWARDED_ALLOW_IPS
+        sync: false
       - key: FRONTEND_URL
         sync: false
       - key: SUPABASE_URL

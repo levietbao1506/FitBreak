@@ -1,3 +1,4 @@
+import { apiFetch, getToken } from '../apiFetch';
 import { API_BASE_URL } from '../config';
 import SafetyGuardrailAlert from './safetyGuardrailAlert';
 import KnapsackExplainPopover from './KnapsackExplainPopover';
@@ -88,10 +89,10 @@ const ClinicalRehabSchedule = ({ scheduleData, onScheduleGenerated, initialSelec
   useEffect(() => {
     const fetchProfile = async () => {
       try {
-        const token = localStorage.getItem('token');
+        const token = getToken();
         if (!token) return;
 
-        const res = await fetch(`${API_BASE_URL}/profiles/me`, {
+        const res = await apiFetch(`${API_BASE_URL}/profiles/me`, {
           headers: { 'Authorization': `Bearer ${token}` }
         });
         if (res.ok) {
@@ -191,46 +192,18 @@ const ClinicalRehabSchedule = ({ scheduleData, onScheduleGenerated, initialSelec
 
     setLoading(true);
     try {
-      const token = localStorage.getItem('token');
+      const token = getToken();
       if (!token) {
         setErrorMsg('Vui lòng đăng nhập để thiết lập lịch phục hồi thể lực!');
         setLoading(false);
         return;
       }
 
-      let response;
-      try {
-        response = await fetch(`${API_BASE_URL}/schedule/generate`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({
-            timetable,
-            level: userProfile?.status_flag === 'restrict_heavy_exercise' ? 'light' : (userProfile?.level_of_physical_activity || 'medium'),
-            height_cm: userProfile?.height,
-            weight_kg: userProfile?.weight,
-            age: userProfile?.birth_year ? new Date().getFullYear() - Number(userProfile.birth_year) : null,
-          }),
-        });
-      } catch (netErr) {
-        console.warn('Endpoint /schedule/generate không phản hồi, thử /schedule-maker:', netErr);
-      }
-
-      if (!response || response.status === 404) {
-        response = await fetch(`${API_BASE_URL}/schedule-maker`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({
-            timetable,
-            level: userProfile?.status_flag === 'restrict_heavy_exercise' ? 'light' : (userProfile?.level_of_physical_activity || 'medium'),
-          }),
-        });
-      }
+      const response = await apiFetch(`${API_BASE_URL}/schedule/generate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ timetable }),
+      });
 
       const data = await response.json();
       if (!response.ok) {

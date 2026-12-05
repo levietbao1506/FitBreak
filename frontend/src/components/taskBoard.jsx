@@ -1,8 +1,13 @@
 import { API_BASE_URL } from '../config';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import { apiFetch } from '../apiFetch';
 import '../style/taskBoard.css';
 
-const daysOfWeekMap = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const vietnamWeekday = new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone: 'Asia/Ho_Chi_Minh' });
+const vietnamDate = new Intl.DateTimeFormat('en-CA', {
+  year: 'numeric', month: '2-digit', day: '2-digit', timeZone: 'Asia/Ho_Chi_Minh',
+});
+const exerciseId = (exercise) => exercise.exercise || exercise.name || '';
 
 const MINI_TASKS = [
   "Hít đất 10 cái",
@@ -12,35 +17,6 @@ const MINI_TASKS = [
   "Đi bộ quanh phòng 2 phút",
   "Giãn cơ vai và lưng 5 phút"
 ];
-
-
-const getTodayDateKey = () => {
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = String(now.getMonth() + 1).padStart(2, '0');
-  const day = String(now.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-};
-
-const getCompletedExercisesToday = () => {
-  try {
-    const key = `completed_exercises_${getTodayDateKey()}`;
-    return JSON.parse(localStorage.getItem(key) || '[]');
-  } catch (e) {
-    return [];
-  }
-};
-
-const markExerciseCompletedToday = (exerciseId) => {
-  try {
-    const key = `completed_exercises_${getTodayDateKey()}`;
-    const list = getCompletedExercisesToday();
-    if (!list.includes(exerciseId)) {
-      list.push(exerciseId);
-      localStorage.setItem(key, JSON.stringify(list));
-    }
-  } catch (e) {}
-};
 
 
 const formatDayTimeRanges = (day, selectedTimeSlots = []) => {
@@ -88,34 +64,60 @@ const formatDayTimeRanges = (day, selectedTimeSlots = []) => {
   }
 };
 
-const TaskBoard = ({ scheduleData, onUpdateCoins, onUpdateSchedule, selectedTimeSlots = [] }) => {
-  const [todaySchedule, setTodaySchedule] = useState([]);
-  const [todayName, setTodayName] = useState('');
-  const [removingTasks, setRemovingTasks] = useState({});
+const TaskBoard = ({ scheduleData, onUpdateCoins, selectedTimeSlots = [] }) => {
+  const [today, setToday] = useState(() => new Date());
+  const [log, setLog] = useState(null);
+  const [pendingId, setPendingId] = useState(null);
+  const [notice, setNotice] = useState('');
+  const busy = useRef(false);
+  const request = useRef(null);
+  const todayName = vietnamWeekday.format(today);
+  const todayDate = vietnamDate.format(today);
+  const completed = log?.date === todayDate ? log.exercise_ids : [];
+  const miniRewardClaimed = completed.includes('mini_break_task');
+  const currentSlots = scheduleData?.[todayName];
+  const todaySchedule = Array.isArray(currentSlots) ? currentSlots.filter(Boolean) : [];
 
   const POMODORO_TIME = 25 * 60;
   const [timeLeft, setTimeLeft] = useState(POMODORO_TIME);
   const [isRunning, setIsRunning] = useState(false);
   const [isBreak, setIsBreak] = useState(false);
   const [currentMiniTask, setCurrentMiniTask] = useState("");
-  const [isCompletingMini, setIsCompletingMini] = useState(false);
 
   useEffect(() => {
-    if ("Notification" in window && Notification.permission !== "granted") {
-      Notification.requestPermission();
-    }
+    const updateClock = () => setToday(new Date());
+    const interval = setInterval(updateClock, 30000);
+    window.addEventListener('focus', updateClock);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('focus', updateClock);
+      request.current?.abort();
+    };
   }, []);
 
   useEffect(() => {
-    const currentDayKey = daysOfWeekMap[new Date().getDay()];
-    setTodayName(currentDayKey);
-
-    if (scheduleData && scheduleData[currentDayKey]) {
-      setTodaySchedule(JSON.parse(JSON.stringify(scheduleData[currentDayKey])));
-    } else {
-      setTodaySchedule([]);
-    }
-  }, [scheduleData]);
+    const controller = new AbortController();
+    const loadLog = async () => {
+      try {
+        const response = await apiFetch(`${API_BASE_URL}/exercises-log/today`, { signal: controller.signal });
+        if (!response.ok) throw new Error();
+        const saved = await response.json();
+        if (!controller.signal.aborted) {
+          setLog((previous) => previous?.date === saved.date
+            ? { ...saved, exercise_ids: [...new Set([...previous.exercise_ids, ...saved.exercise_ids])] }
+            : saved);
+        }
+      } catch {
+        if (!controller.signal.aborted) setNotice('Chưa tải được danh sách bài tập đã hoàn thành.');
+      }
+    };
+    loadLog();
+    window.addEventListener('focus', loadLog);
+    return () => {
+      controller.abort();
+      window.removeEventListener('focus', loadLog);
+    };
+  }, [todayDate]);
 
   useEffect(() => {
     let interval = null;
@@ -131,10 +133,11 @@ const TaskBoard = ({ scheduleData, onUpdateCoins, onUpdateSchedule, selectedTime
       setCurrentMiniTask(randomTask);
       
       if ("Notification" in window && Notification.permission === "granted") {
-        new Notification("Hết 25 phút rồi! 🔥", {
-          body: `Tới lúc nghỉ ngơi. Hãy đứng lên và: ${randomTask}`,
-          icon: "/favicon.ico"
-        });
+        try {
+          new Notification('Đã đến giờ nghỉ', { body: randomTask, icon: '/favicon.svg' });
+        } catch {
+          // Some browsers support notifications only through service workers.
+        }
       }
     }
     return () => clearInterval(interval);
@@ -146,108 +149,49 @@ const TaskBoard = ({ scheduleData, onUpdateCoins, onUpdateSchedule, selectedTime
     return `${m}:${s}`;
   };
 
-  const getAuthHeaders = () => {
-    let token = localStorage.getItem('access_token') || localStorage.getItem('token');
-    if (!token) {
-      try {
-        const cached = JSON.parse(localStorage.getItem('user') || '{}');
-        token = cached?.access_token || cached?.token;
-      } catch {
-        // ignore invalid JSON
-      }
-    }
-    const headers = { 'Content-Type': 'application/json' };
-    if (token) {
-      headers['Authorization'] = `Bearer ${token}`;
-    }
-    return headers;
+  const finishBreak = () => {
+    setIsBreak(false);
+    setTimeLeft(POMODORO_TIME);
   };
 
-  const handleMiniTaskComplete = async () => {
-    setIsCompletingMini(true);
+  const completeExercise = async (id) => {
+    if (!id || busy.current) return;
+    if (id === 'mini_break_task' && miniRewardClaimed) {
+      finishBreak();
+      return;
+    }
+    busy.current = true;
+    const controller = new AbortController();
+    request.current = controller;
+    setPendingId(id);
+    setNotice('');
     try {
-      const response = await fetch(`${API_BASE_URL}/exercises-log`, {
+      const response = await apiFetch(`${API_BASE_URL}/exercises-log`, {
         method: 'POST',
-        credentials: 'include',
-        headers: getAuthHeaders(),
-        body: JSON.stringify({
-          exercise_id: "mini_break_task",
-          completed_at: new Date().toISOString(),
-          reward_coins: 2
-        })
+        signal: controller.signal,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ exercise_id: id }),
       });
-
-      if (response.ok) {
-        const data = await response.json();
-        if (onUpdateCoins) {
-          onUpdateCoins(data.new_coins);
-        }
-        setIsBreak(false);
-        setTimeLeft(POMODORO_TIME);
-
-        window.dispatchEvent(new CustomEvent('raid:boss-updated', { detail: data.boss }));
-      } else {
-        console.error("Lỗi server khi hoàn thành mini task");
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const detail = typeof data.detail === 'string' ? data.detail : 'Chưa thể ghi nhận bài tập.';
+        throw new Error(detail);
       }
+      if (controller.signal.aborted) return;
+      const date = data.date || todayDate;
+      setLog((previous) => ({
+        date,
+        exercise_ids: [...new Set([...(previous?.date === date ? previous.exercise_ids : []), id])],
+      }));
+      if (typeof data.new_coins === 'number') onUpdateCoins?.(data.new_coins);
+      if (data.boss) window.dispatchEvent(new CustomEvent('raid:boss-updated', { detail: data.boss }));
+      if (id === 'mini_break_task') finishBreak();
+      setNotice(data.message || 'Đã ghi nhận bài tập.');
     } catch (error) {
-      console.error("Lỗi kết nối:", error);
+      if (!controller.signal.aborted) setNotice(error.message);
     } finally {
-      setIsCompletingMini(false);
-    }
-  };
-
-  const handleTaskComplete = async (slotIndex, exIndex, exerciseItem) => {
-    const taskId = `${slotIndex}-${exIndex}`;
-    setRemovingTasks((prev) => ({ ...prev, [taskId]: true }));
-
-    const safeExerciseId = String(exerciseItem.id || exerciseItem.exercise || exerciseItem.name || '0');
-    const alreadyRewardedToday = getCompletedExercisesToday().includes(safeExerciseId);
-    const rewardCoins = alreadyRewardedToday ? 0 : (exerciseItem.reward_coins || 10);
-
-    try {
-      const response = await fetch(`${API_BASE_URL}/exercises-log`, {
-        method: 'POST',
-        credentials: 'include',
-        headers: getAuthHeaders(),
-        body: JSON.stringify({
-          exercise_id: safeExerciseId,
-          completed_at: new Date().toISOString(),
-          reward_coins: rewardCoins
-        })
-      });
-
-      if (response.ok) {
-        const data = await response.json();
-        markExerciseCompletedToday(safeExerciseId);
-
-        if (rewardCoins > 0 && onUpdateCoins) {
-          onUpdateCoins(data.new_coins);
-        }
-
-        setTimeout(() => {
-          let fullSchedule = scheduleData ? JSON.parse(JSON.stringify(scheduleData)) : {};
-          const currentDayKey = daysOfWeekMap[new Date().getDay()];
-          
-          if (fullSchedule[currentDayKey] && fullSchedule[currentDayKey][slotIndex]) {
-            fullSchedule[currentDayKey][slotIndex].exercises = fullSchedule[currentDayKey][slotIndex].exercises.filter((_, idx) => idx !== exIndex);
-          }
-
-          if (onUpdateSchedule) {
-            onUpdateSchedule(fullSchedule);
-          }
-          
-          setTodaySchedule(fullSchedule[currentDayKey] || []);
-
-          if (data.boss) {
-            window.dispatchEvent(new CustomEvent('raid:boss-updated', { detail: data.boss }));
-          }
-        }, 300);
-      } else {
-        setRemovingTasks((prev) => ({ ...prev, [taskId]: false }));
-      }
-    } catch (error) {
-      console.error('Lỗi khi gửi dữ liệu hoàn thành:', error);
-      setRemovingTasks((prev) => ({ ...prev, [taskId]: false }));
+      busy.current = false;
+      if (!controller.signal.aborted) setPendingId(null);
     }
   };
 
@@ -276,8 +220,8 @@ const TaskBoard = ({ scheduleData, onUpdateCoins, onUpdateSchedule, selectedTime
               <button 
                 className={`btn-timer ${isRunning ? 'btn-pause' : 'btn-start'}`}
                 onClick={() => {
-                  if ("Notification" in window && Notification.permission !== "granted") {
-                    Notification.requestPermission();
+                  if (!isRunning && 'Notification' in window && Notification.permission === 'default') {
+                    Promise.resolve().then(() => Notification.requestPermission()).catch(() => {});
                   }
                   setIsRunning(!isRunning);
                 }}
@@ -303,17 +247,14 @@ const TaskBoard = ({ scheduleData, onUpdateCoins, onUpdateSchedule, selectedTime
             <div className="highlight-task">{currentMiniTask}</div>
             <button 
               className="btn-complete-mini"
-              disabled={isCompletingMini}
-              onClick={handleMiniTaskComplete}
+              disabled={pendingId !== null}
+              onClick={() => completeExercise('mini_break_task')}
             >
-              {isCompletingMini ? 'Đang ghi nhận...' : 'Đã hoàn thành (+2 Coins)'}
+              {pendingId === 'mini_break_task' ? 'Đang ghi nhận...' : miniRewardClaimed ? 'Kết thúc nghỉ' : 'Đã hoàn thành (+2 Xu nếu còn lượt thưởng)'}
             </button>
             <button 
               className="btn-skip-mini"
-              onClick={() => {
-                setIsBreak(false);
-                setTimeLeft(POMODORO_TIME);
-              }}
+              onClick={finishBreak}
             >
               Bỏ qua lần này
             </button>
@@ -329,6 +270,7 @@ const TaskBoard = ({ scheduleData, onUpdateCoins, onUpdateSchedule, selectedTime
           </div>
         </div>
 
+        {notice && <p role="status">{notice}</p>}
         {todaySchedule.length === 0 ? (
           <div className="empty-schedule-card">
             <h3>Chưa có lịch vận động hôm nay</h3>
@@ -336,7 +278,10 @@ const TaskBoard = ({ scheduleData, onUpdateCoins, onUpdateSchedule, selectedTime
           </div>
         ) : (
           todaySchedule.map((slot, slotIndex) => {
-            const hasExercises = slot.exercises && slot.exercises.length > 0;
+            const visibleExercises = Array.isArray(slot.exercises)
+              ? slot.exercises.filter((exercise) => exercise && !completed.includes(exerciseId(exercise)))
+              : [];
+            const hasExercises = visibleExercises.length > 0;
 
             if (slot.day_type === 'Rest') {
               return (
@@ -373,9 +318,9 @@ const TaskBoard = ({ scheduleData, onUpdateCoins, onUpdateSchedule, selectedTime
                 </div>
 
                 <div className="exercise-list">
-                  {slot.exercises.map((item, exIndex) => {
-                    const taskId = `${slotIndex}-${exIndex}`;
-                    const isRemoving = !!removingTasks[taskId];
+                  {visibleExercises.map((item, exIndex) => {
+                    const id = exerciseId(item);
+                    const taskId = `${slotIndex}-${id}-${exIndex}`;
 
                     const exerciseTitle = item.exercise || item.name || item.exercise_name || "Bài tập";
                     const bodyPart = item.body_part || "Toàn thân";
@@ -383,14 +328,16 @@ const TaskBoard = ({ scheduleData, onUpdateCoins, onUpdateSchedule, selectedTime
                     const level = item["level of physical activity"] || item.level || "Vừa";
 
                     return (
-                      <div key={taskId} className={`exercise-card ${isRemoving ? 'fade-out' : ''}`}>
+                      <div key={taskId} className="exercise-card">
                         <div className="exercise-checkbox-wrapper">
                           <input
                             type="checkbox"
                             id={`chk-${taskId}`}
                             className="exercise-checkbox"
-                            checked={false}
-                            onChange={() => handleTaskComplete(slotIndex, exIndex, item)}
+                            checked={pendingId === id}
+                            aria-label={`Hoàn thành ${exerciseTitle}`}
+                            disabled={!id || pendingId !== null}
+                            onChange={() => completeExercise(id)}
                           />
                         </div>
                         <div className="exercise-info">
@@ -403,15 +350,7 @@ const TaskBoard = ({ scheduleData, onUpdateCoins, onUpdateSchedule, selectedTime
                             <span className="exercise-meta-separator">•</span>
                             <span className="exercise-level">Cường độ: <span className="level-text">{level}</span></span>
                             <span className="exercise-meta-separator">•</span>
-                            {(() => {
-                                const safeExId = String(item.id || item.exercise || item.name || '0');
-                                const isDoneToday = getCompletedExercisesToday().includes(safeExId);
-                                return isDoneToday ? (
-                                  <span className="exercise-reward-tag exercise-reward-claimed" title="Đã nhận thưởng hôm nay">Đã nhận thưởng</span>
-                                ) : (
-                                  <span className="exercise-reward-tag">+{item.reward_coins || 10} Coins</span>
-                                );
-                              })()}
+                            {pendingId === id && <span role="status">Đang ghi nhận…</span>}
                           </div>
                           {item.source_citation && (
                             <div className="exercise-source-citation">

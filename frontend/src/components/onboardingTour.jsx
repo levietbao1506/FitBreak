@@ -22,14 +22,14 @@ const STEPS = [
   {
     step: 0,
     tab: 'tasks',
-    title: 'Chào mừng đến với FitBreak!',
+    title: 'Chào mừng đến với VitaLab!',
     subtitle: 'Nền tảng Quản lý Sức khỏe & Luyện tập Gamification',
     badge: 'Tổng quan trang bìa',
     icon: Sparkles,
     content: (
       <div className="tour-step-content">
         <p className="tour-lead-text">
-          FitBreak kết hợp giữa <strong>phục hồi thể chất y khoa</strong> và <strong>gamification chiến đấu Raid Boss</strong>. Dưới đây là cách bạn làm quen với trang bìa:
+          VitaLab kết hợp giữa <strong>phục hồi thể chất y khoa</strong> và <strong>gamification chiến đấu Raid Boss</strong>. Dưới đây là cách bạn làm quen với trang bìa:
         </p>
         <div className="tour-grid-cards">
           <div className="tour-info-card">
@@ -182,7 +182,7 @@ const STEPS = [
         </ul>
       </div>
     ),
-    instruction: 'Tuyệt vời! Bạn đã nắm rõ toàn bộ lộ trình FitBreak. Bấm "Hoàn tất" để bắt đầu trải nghiệm!'
+    instruction: 'Tuyệt vời! Bạn đã nắm rõ toàn bộ lộ trình VitaLab. Bấm "Hoàn tất" để bắt đầu trải nghiệm!'
   }
 ];
 

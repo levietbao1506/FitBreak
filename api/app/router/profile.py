@@ -1,12 +1,15 @@
 import logging
+from starlette.concurrency import run_in_threadpool
 from fastapi import APIRouter, Request, Response, Form, Depends, HTTPException, status
 from app.schemas.createProfile import createProfile
 from app.schemas.updateProfile import updateProfile
 from app.schemas.medicalCheckup import MedicalCheckupRequest
 from app.services.medical_checkup import medical_checkup
 from app.core.calculate_user_stats import calculateBMI, calculateBMR, calculateTDEE, calculateProtein
+from app.core.database import service_client
 from app.core.token_authorization import tokenAuthorization, token_authorization
 from datetime import date
+from app.services.game_transactions import game_transaction
 
 PROFILE_COLUMNS = (
     "id,nickname,birth_year,gender,height,weight,goal,activity_frequency,"
@@ -103,16 +106,8 @@ def _profile_write_error(exc: Exception, operation: str, stage: str) -> HTTPExce
     )
 
 @router.post("/profiles/create-profile")
-async def createProfile(request: Request, data: createProfile,
-                        token: tokenAuthorization = Depends(token_authorization)):
-    stage = "profiles.exists"
+def createProfile(data: createProfile, token: tokenAuthorization = Depends(token_authorization)):
     try:
-        existing = token.client.table("profiles").select("id").eq("id", token.user_id).limit(1).execute()
-        if existing.data:
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail="Hồ sơ đã tồn tại. Chỉ cập nhật khi bạn chủ động điền lại thông tin sức khỏe.",
-            )
         stage = "calculate"
         bmi = calculateBMI(data.weight, data.height)
         bmr = calculateBMR(data.weight, data.height, date.today().year - data.birth_year, data.gender)
@@ -137,66 +132,20 @@ async def createProfile(request: Request, data: createProfile,
             "food_recommendation": food_rec,
             "level_of_physical_activity": phys_level
         }
-        stage = "profiles.upsert"
-        token.client.table("profiles").upsert(
-            profile_payload, on_conflict="id"
-        ).execute()
-
-        stage = "stats.select"
-        current_stats = token.client.table("stats").select("team").eq("user_id", token.user_id).execute()
-        if current_stats.data:
-            max_new_team = current_stats.data[0]["team"]
-        else:
-            stage = "stats.next_team"
-            team_response = token.client.table("stats").select("team").order("team", desc=True).limit(1).execute()
-            if team_response.data is None:
-                raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Khong tim thay data")
-            max_current_team = team_response.data[0]['team'] if team_response.data else 0
-            max_new_team = max_current_team + 1
-
-        if not current_stats.data:
-            stage = "stats.upsert"
-            token.client.table("stats").upsert({
-                "user_id": token.user_id,
-                "team": max_new_team,
-                "damage": 1,
-                "coins": 0
-            }, on_conflict="user_id").execute()
-
-        # dang su dung mock data
-        stage = "boss.select"
-        boss_response = token.client.table("boss").select("*").eq("id", 1).single().execute()
-        boss_stat = boss_response.data
-        if not boss_stat:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Boss not exist")
-
-        stage = "raid.upsert"
-        token.client.table("raid").upsert({
-            "team": max_new_team,
-            "boss_id": boss_stat["id"],
-            "boss_name": boss_stat["name"],
-            "health": boss_stat["health"],
-            "reward_coins": boss_stat["reward_coins"]
-        }, on_conflict="team").execute()
-
-        stage = "avatar.upsert"
-        token.client.table("user").upsert({
-            "user_id": token.user_id,
-            "skin": "Orange Skin",
-            "shirt": "Blue Shirt",
-            "hair": "Black Hair",
-            "background": None,
-            "weapon": None
-        }, on_conflict="user_id").execute()
-
-        return {"message": "Tạo profile thành công"}
+        return game_transaction("fitbreak_initialize_profile", token.user_id, p_profile=profile_payload)
     except HTTPException:
         raise
     except Exception as exc:
         raise _profile_write_error(exc, "create", stage) from exc
 
+
+@router.post("/profiles/repair-onboarding")
+def repair_onboarding(token: tokenAuthorization = Depends(token_authorization)):
+    return game_transaction("fitbreak_initialize_profile", token.user_id, p_profile=None)
+
+
 @router.post("/profiles/update-profile")
-async def updateProfile(request: Request, data: updateProfile,
+def updateProfile(request: Request, data: updateProfile,
                         token: tokenAuthorization = Depends(token_authorization)):
     stage = "calculate"
     try:
@@ -234,7 +183,7 @@ async def updateProfile(request: Request, data: updateProfile,
             )
 
         stage = "profiles.update"
-        response = token.client.table("profiles").update(update_payload).eq("id", token.user_id).execute()
+        response = service_client().table("profiles").update(update_payload).eq("id", token.user_id).execute()
         saved_profile = {key: value for key, value in (response.data[0] if response.data else update_payload).items()
                          if key in PROFILE_COLUMNS.split(",")}
         return {
@@ -247,7 +196,7 @@ async def updateProfile(request: Request, data: updateProfile,
         raise _profile_write_error(exc, "update", stage) from exc
 
 @router.get("/profiles/me")
-async def getMyProfile(token: tokenAuthorization = Depends(token_authorization)):
+def getMyProfile(token: tokenAuthorization = Depends(token_authorization)):
     try:
         try:
             response = token.client.table("profiles").select(PROFILE_COLUMNS).eq("id", token.user_id).execute()
@@ -287,7 +236,8 @@ async def analyze_medical_checkup(data: MedicalCheckupRequest, token: tokenAutho
         w = data.weight
         h = data.height
         if w is None or h is None:
-            user_prof = token.client.table("profiles").select("weight, height").eq("id", token.user_id).execute()
+            query = token.client.table("profiles").select("weight, height").eq("id", token.user_id)
+            user_prof = await run_in_threadpool(query.execute)
             if user_prof.data and len(user_prof.data) > 0:
                 p = user_prof.data[0]
                 if w is None and p.get("weight"):
@@ -324,11 +274,20 @@ async def analyze_medical_checkup(data: MedicalCheckupRequest, token: tokenAutho
         update_data["level_of_physical_activity"] = computed_phys_level
 
         try:
-            token.client.table("profiles").update(update_data).eq("id", token.user_id).execute()
-        except Exception as save_err:
-            print(f"[WARN] Không thể cập nhật thông tin y tế vào profiles: {save_err}")
+            def write_summary():
+                return service_client().table("profiles").update(update_data).eq("id", token.user_id).execute()
 
-        return {"success": True, "result": result}
+            saved = await run_in_threadpool(write_summary)
+            if not saved.data:
+                raise RuntimeError("Missing updated profile")
+        except Exception as save_err:
+            logger.warning("Checkup summary was not saved (%s)", type(save_err).__name__)
+            return {
+                "success": True, "saved": False, "result": result,
+                "message": "Đã phân tích chỉ số. Chưa lưu được kết quả vào hồ sơ.",
+            }
+
+        return {"success": True, "saved": True, "result": result}
     except HTTPException:
         raise
     except Exception:

@@ -1,8 +1,8 @@
 /* ==========================================================================
-   FITBREAK AUTHENTICATION - SIGNUP VIEW (MATCHING LOGIN EXACTLY)
+   VITALAB AUTHENTICATION - SIGNUP VIEW (MATCHING LOGIN EXACTLY)
    ========================================================================== */
 
-.signup-fitbreak-signup-page {
+.signup-vitalab-signup-page {
   min-height: 100vh;
   width: 100%;
   display: flex;
@@ -14,7 +14,7 @@
   font-family: var(--font-sans);
 }
 
-.signup-fitbreak-content-wrapper {
+.signup-vitalab-content-wrapper {
   width: 100%;
   max-width: 1080px;
   display: flex;
@@ -24,7 +24,7 @@
 }
 
 /* Left Hero Branding Section */
-.signup-fitbreak-logo-section {
+.signup-vitalab-logo-section {
   flex: 1;
   display: flex;
   flex-direction: column;
@@ -47,7 +47,7 @@
   text-transform: uppercase;
 }
 
-.signup-fitbreak-logo {
+.signup-vitalab-logo {
   font-size: 3.2rem;
   font-weight: 800;
   letter-spacing: -0.04em;
@@ -260,11 +260,11 @@
 }
 
 @media (max-width: 900px) {
-  .signup-fitbreak-content-wrapper {
+  .signup-vitalab-content-wrapper {
     flex-direction: column;
     gap: 36px;
   }
-  .signup-fitbreak-logo-section {
+  .signup-vitalab-logo-section {
     text-align: center;
     align-items: center;
   }
