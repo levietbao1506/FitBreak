@@ -1,10 +1,12 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { ShieldAlert } from 'lucide-react';
+import { useLanguage } from '../language';
 import '../style/medicalDisclaimer.css';
 
 export const AI_HEALTH_CONSENT_KEY = 'ai_health_consent_v1';
 
 const MedicalDisclaimerModal = ({ isOpen = true, onAccept }) => {
+  const { t } = useLanguage();
   const [checked, setChecked] = useState(false);
   const modal = useRef(null);
 
@@ -67,16 +69,22 @@ const MedicalDisclaimerModal = ({ isOpen = true, onAccept }) => {
             <ShieldAlert size={22} />
           </div>
           <h3 id="med-consent-title" className="med-consent-title">
-            Lưu ý về giới hạn hỗ trợ của AI
+            {t('Lưu ý về giới hạn hỗ trợ của AI', 'Notice on AI Support Limitations')}
           </h3>
         </div>
 
         <div className="med-consent-body">
           <p>
-            Các thông tin, gợi ý thực đơn và phân tích chỉ số trong mục này được hỗ trợ bởi trí tuệ nhân tạo (AI) và công thức tham khảo.
+            {t(
+              'Các thông tin, gợi ý thực đơn và phân tích chỉ số trong mục này được hỗ trợ bởi trí tuệ nhân tạo (AI) và công thức tham khảo.',
+              'The information, meal suggestions, and metric analyses in this section are supported by AI and reference formulas.'
+            )}
           </p>
           <p>
-            Công cụ <strong>không</strong> cung cấp dịch vụ khám chữa bệnh, chẩn đoán y khoa hay thay thế cho bác sĩ hoặc chuyên gia y tế.
+            {t(
+              'Công cụ không cung cấp dịch vụ khám chữa bệnh, chẩn đoán y khoa hay thay thế cho bác sĩ hoặc chuyên gia y tế.',
+              'This tool does not provide medical treatment, diagnosis, or replace a licensed physician or healthcare professional.'
+            )}
           </p>
         </div>
 
@@ -87,7 +95,10 @@ const MedicalDisclaimerModal = ({ isOpen = true, onAccept }) => {
             onChange={(e) => setChecked(e.target.checked)}
           />
           <span>
-            Tôi hiểu đây là công cụ hỗ trợ tham khảo bằng AI, không thay thế chẩn đoán hay chỉ định của bác sĩ
+            {t(
+              'Tôi hiểu đây là công cụ hỗ trợ tham khảo bằng AI, không thay thế chẩn đoán hay chỉ định của bác sĩ',
+              'I understand this is an AI reference tool and does not replace a doctor’s diagnosis or prescription'
+            )}
           </span>
         </label>
 
@@ -98,7 +109,7 @@ const MedicalDisclaimerModal = ({ isOpen = true, onAccept }) => {
             disabled={!checked}
             onClick={handleConfirm}
           >
-            Tôi đã hiểu và tiếp tục
+            {t('Tôi đã hiểu và tiếp tục', 'I understand and continue')}
           </button>
         </div>
       </div>

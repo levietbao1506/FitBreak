@@ -1,9 +1,11 @@
 import { apiFetch, getToken } from '../apiFetch';
 import { API_BASE_URL } from '../config';
 import { useState } from 'react';
+import { useLanguage } from '../language';
 import "../style/logOut.css";
 
 const LogOut = ({ onLogoutSuccess }) => {
+  const { t } = useLanguage();
   const [loading, setLoading] = useState(false);
 
   const handleLogout = async () => {
@@ -25,14 +27,17 @@ const LogOut = ({ onLogoutSuccess }) => {
       });
 
       if (!response.ok) {
-        throw new Error("Đăng xuất thất bại");
+        throw new Error(t("Đăng xuất thất bại", "Sign out failed"));
       }
       const data = await response.json();
       if (!data.revoked) notice = data.message;
     } catch {
       // Thu hồi phiên phía máy chủ là best-effort. Người dùng vẫn phải có thể
       // đăng xuất khỏi thiết bị khi backend chậm, mất mạng hoặc lỗi CORS.
-      notice = 'Đã thoát trên thiết bị. Chưa thể xác nhận thu hồi phiên từ máy chủ.';
+      notice = t(
+        'Đã thoát trên thiết bị. Chưa thể xác nhận thu hồi phiên từ máy chủ.',
+        'Signed out on this device. Server session revocation could not be confirmed.'
+      );
     } finally {
       window.clearTimeout(timeoutId);
       if (onLogoutSuccess) {
@@ -48,10 +53,10 @@ const LogOut = ({ onLogoutSuccess }) => {
       className="log-out-btn"
       onClick={handleLogout}
       disabled={loading}
-      title="Log out of your session"
+      title={t("Đăng xuất khỏi phiên làm việc", "Log out of your session")}
     >
       <span className="log-out-icon">🚪</span>
-      <span>{loading ? '...' : 'Log Out'}</span>
+      <span>{loading ? '...' : t('Đăng xuất', 'Log Out')}</span>
     </button>
   );
 };

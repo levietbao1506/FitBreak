@@ -1,7 +1,9 @@
 import React from 'react';
 import LogOut from './logOut';
 import CoinIcon from './CoinIcon';
+import LanguageSelect from './LanguageSelect';
 import { HelpCircle } from 'lucide-react';
+import { useLanguage } from '../language';
 import '../style/patientHeader.css';
 
 /**
@@ -16,7 +18,8 @@ const PatientHeader = ({
   onLogout,
   onOpenTour
 }) => {
-  const name = user?.nickname || "Bệnh nhân / Người dùng";
+  const { t } = useLanguage();
+  const name = user?.nickname || t("Chiến binh", "User");
   const height = user?.height || 0;
   const weight = user?.weight || 0;
   const bmi = height > 0 ? (weight / ((height / 100) ** 2)).toFixed(1) : user?.bmi || "--";
@@ -27,23 +30,23 @@ const PatientHeader = ({
   // Đánh giá thể trạng BMI theo chuẩn WHO / Y tế Châu Á
   const getBmiStatus = (bmiVal) => {
     const val = parseFloat(bmiVal);
-    if (isNaN(val)) return { text: "Chưa đo đạc", badge: "badge-primary" };
-    if (val < 18.5) return { text: "Nhẹ cân (CED)", badge: "badge-warning" };
-    if (val < 23.0) return { text: "Thể trạng chuẩn", badge: "badge-success" };
-    if (val < 25.0) return { text: "Tiền béo phì", badge: "badge-warning" };
-    return { text: "Béo phì / Cần điều chỉnh", badge: "badge-danger" };
+    if (isNaN(val)) return { text: t("Chưa đo đạc", "Not measured"), badge: "badge-primary" };
+    if (val < 18.5) return { text: t("Nhẹ cân (CED)", "Underweight"), badge: "badge-warning" };
+    if (val < 23.0) return { text: t("Thể trạng chuẩn", "Normal"), badge: "badge-success" };
+    if (val < 25.0) return { text: t("Tiền béo phì", "Overweight"), badge: "badge-warning" };
+    return { text: t("Béo phì / Cần điều chỉnh", "Obese / Needs care"), badge: "badge-danger" };
   };
 
   // Cường độ vận động y tế
   const getActivityLevelLabel = (lvl) => {
     switch (lvl) {
       case 'heavy':
-        return { text: 'Cường độ cao (Heavy)', badge: 'badge-primary' };
+        return { text: t('Cường độ cao (Heavy)', 'High Intensity (Heavy)'), badge: 'badge-primary' };
       case 'medium':
-        return { text: 'Cường độ vừa (Medium)', badge: 'badge-success' };
+        return { text: t('Cường độ vừa (Medium)', 'Moderate (Medium)'), badge: 'badge-success' };
       case 'light':
       default:
-        return { text: 'Vận động nhẹ / Phục hồi (Light)', badge: 'badge-warning' };
+        return { text: t('Vận động nhẹ / Phục hồi (Light)', 'Light / Recovery (Light)'), badge: 'badge-warning' };
     }
   };
 
@@ -51,13 +54,13 @@ const PatientHeader = ({
   const activityMeta = getActivityLevelLabel(levelOfActivity);
 
   const navItems = [
-    { id: 'tasks', label: 'Vận Động' },
-    { id: 'profile', label: 'Chỉ Số Cá Nhân' },
-    { id: 'food', label: 'Thực Đơn' },
-    { id: 'schedule', label: 'Lịch Tập' },
-    { id: 'team', label: 'Nhóm' },
-    { id: 'shop', label: 'Vật Phẩm' },
-    { id: 'privacy', label: 'Quyền Riêng Tư' },
+    { id: 'tasks', label: t('Vận Động', 'Workout') },
+    { id: 'profile', label: t('Chỉ Số Cá Nhân', 'Health Vitals') },
+    { id: 'food', label: t('Thực Đơn', 'Meal Plan') },
+    { id: 'schedule', label: t('Lịch Tập', 'Schedule') },
+    { id: 'team', label: t('Nhóm', 'Team') },
+    { id: 'shop', label: t('Vật Phẩm', 'Shop') },
+    { id: 'privacy', label: t('Quyền Riêng Tư', 'Privacy') },
   ];
 
   return (
@@ -100,19 +103,21 @@ const PatientHeader = ({
 
         {/* User Status & Log Out */}
         <div className="patient-actions">
+          <LanguageSelect variant="inline" />
+
           {onOpenTour && (
             <button
               type="button"
               className="patient-tour-pill-btn"
               onClick={onOpenTour}
-              title="Xem lại hướng dẫn lộ trình 5 bước"
+              title={t("Xem lại hướng dẫn lộ trình", "Replay onboarding guide")}
             >
               <HelpCircle size={15} />
-              <span>Hướng dẫn</span>
+              <span>{t('Hướng dẫn', 'Guide')}</span>
             </button>
           )}
 
-          <div className="patient-profile-pill" title={`Điểm thưởng sức khỏe: ${coins}`}>
+          <div className="patient-profile-pill" title={t(`Điểm thưởng sức khỏe: ${coins}`, `Health reward coins: ${coins}`)}>
             <CoinIcon size={16} />
             <span style={{ fontWeight: 700, fontSize: '0.85rem', color: '#b45309' }}>
               {coins.toLocaleString()}
@@ -125,7 +130,7 @@ const PatientHeader = ({
             </div>
             <div className="patient-profile-info">
               <p className="patient-name">{name}</p>
-              <p className="patient-status-indicator">Đã đồng bộ</p>
+              <p className="patient-status-indicator">{t('Đã đồng bộ', 'Synced')}</p>
             </div>
           </div>
 

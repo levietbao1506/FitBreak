@@ -11,9 +11,11 @@ import {
   XCircle,
 } from 'lucide-react';
 import { API_BASE_URL } from '../config';
+import { useLanguage } from '../language';
 import '../style/privacyCenter.css';
 
 const PrivacyCenter = ({ onAccountDeleted, onHealthDataCleared }) => {
+  const { t } = useLanguage();
   const [exportData, setExportData] = useState(null);
   const [viewMode, setViewMode] = useState('table'); // 'table' | 'json'
   const [loadingExport, setLoadingExport] = useState(false);
@@ -49,7 +51,7 @@ const PrivacyCenter = ({ onAccountDeleted, onHealthDataCleared }) => {
         });
         if (!res.ok) {
           const err = await res.json().catch(() => ({}));
-          throw new Error(err.detail || 'Không thể tải dữ liệu cá nhân.');
+          throw new Error(err.detail || t('Không thể tải dữ liệu cá nhân.', 'Unable to load personal data.'));
         }
         const page = await res.json();
         if (!result) result = { ...page, data: {} };
@@ -57,7 +59,7 @@ const PrivacyCenter = ({ onAccountDeleted, onHealthDataCleared }) => {
           (result.data[key] ??= []).push(...rows);
         }
         if (page.next_offset !== null && page.next_offset <= offset) {
-          throw new Error('Không thể xác nhận dữ liệu xuất đã đầy đủ.');
+          throw new Error(t('Không thể xác nhận dữ liệu xuất đã đầy đủ.', 'Could not confirm complete data export.'));
         }
         offset = page.next_offset ?? null;
       }
@@ -65,7 +67,7 @@ const PrivacyCenter = ({ onAccountDeleted, onHealthDataCleared }) => {
       setExportData(result);
       setStatusMessage({
         type: 'success',
-        text: 'Đã tải dữ liệu cá nhân thành công.',
+        text: t('Đã tải dữ liệu cá nhân thành công.', 'Personal data loaded successfully.'),
       });
     } catch (err) {
       setStatusMessage({ type: 'error', text: err.message });
@@ -101,7 +103,7 @@ const PrivacyCenter = ({ onAccountDeleted, onHealthDataCleared }) => {
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        throw new Error(err.detail || 'Không thể xóa nhật ký sức khỏe.');
+        throw new Error(err.detail || t('Không thể xóa nhật ký sức khỏe.', 'Unable to clear health logs.'));
       }
       const result = await res.json();
       setShowClearModal(false);
@@ -114,7 +116,10 @@ const PrivacyCenter = ({ onAccountDeleted, onHealthDataCleared }) => {
         type: 'success',
         text:
           result.message ||
-          'Đã xóa nhật ký sinh hiệu và trạng thái sức khỏe. Tài khoản & XP được giữ nguyên.',
+          t(
+            'Đã xóa nhật ký sinh hiệu và trạng thái sức khỏe. Tài khoản & XP được giữ nguyên.',
+            'Cleared vital logs and health states. Your account and XP remain intact.'
+          ),
       });
     } catch (err) {
       setStatusMessage({ type: 'error', text: err.message });
@@ -135,7 +140,7 @@ const PrivacyCenter = ({ onAccountDeleted, onHealthDataCleared }) => {
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        throw new Error(err.detail || 'Không thể xóa vĩnh viễn tài khoản.');
+        throw new Error(err.detail || t('Không thể xóa vĩnh viễn tài khoản.', 'Unable to permanently delete account.'));
       }
 
       clearSession();
@@ -160,9 +165,12 @@ const PrivacyCenter = ({ onAccountDeleted, onHealthDataCleared }) => {
           <ShieldCheck size={24} />
         </div>
         <div>
-          <h2>Quyền riêng tư &amp; Dữ liệu của tôi</h2>
+          <h2>{t('Quyền riêng tư & Dữ liệu của tôi', 'Privacy & My Data')}</h2>
           <p>
-            Xem, tải xuống hoặc xóa dữ liệu cá nhân của bạn theo chuẩn minh bạch dữ liệu.
+            {t(
+              'Xem, tải xuống hoặc xóa dữ liệu cá nhân của bạn theo chuẩn minh bạch dữ liệu.',
+              'View, download, or delete your personal data under transparent data control standards.'
+            )}
           </p>
         </div>
       </div>
@@ -183,7 +191,7 @@ const PrivacyCenter = ({ onAccountDeleted, onHealthDataCleared }) => {
         <div className="privacy-card-header">
           <h3 className="privacy-card-title">
             <Eye size={18} />
-            1. Xem &amp; Tải xuống dữ liệu (Export JSON)
+            {t('1. Xem & Tải xuống dữ liệu (Export JSON)', '1. View & Download Data (Export JSON)')}
           </h3>
           {exportData && (
             <div className="privacy-actions-row">
@@ -195,7 +203,7 @@ const PrivacyCenter = ({ onAccountDeleted, onHealthDataCleared }) => {
                 }
               >
                 <Code2 size={15} />
-                {viewMode === 'table' ? 'Xem JSON thô' : 'Xem bảng tóm tắt'}
+                {viewMode === 'table' ? t('Xem JSON thô', 'View raw JSON') : t('Xem bảng tóm tắt', 'View summary')}
               </button>
               <button
                 type="button"
@@ -203,14 +211,17 @@ const PrivacyCenter = ({ onAccountDeleted, onHealthDataCleared }) => {
                 onClick={handleDownloadJson}
               >
                 <Download size={15} />
-                Tải xuống tệp .JSON
+                {t('Tải xuống tệp .JSON', 'Download .JSON file')}
               </button>
             </div>
           )}
         </div>
 
         <p className="privacy-card-desc">
-          Kiểm tra toàn bộ dữ liệu hệ thống đang lưu trữ cho tài khoản của bạn (hồ sơ chỉ số, lịch tập, ghi chú sinh hiệu, trạng thái sức khỏe).
+          {t(
+            'Kiểm tra toàn bộ dữ liệu hệ thống đang lưu trữ cho tài khoản của bạn (hồ sơ chỉ số, lịch tập, ghi chú sinh hiệu, trạng thái sức khỏe).',
+            'Inspect all data stored for your account (profile metrics, workout schedule, vital notes, health states).'
+          )}
         </p>
 
         <button
@@ -220,39 +231,39 @@ const PrivacyCenter = ({ onAccountDeleted, onHealthDataCleared }) => {
           disabled={loadingExport}
         >
           <Eye size={15} />
-          {loadingExport ? 'Đang tải dữ liệu...' : 'Xem dữ liệu của tôi'}
+          {loadingExport ? t('Đang tải dữ liệu...', 'Loading data...') : t('Xem dữ liệu của tôi', 'View my data')}
         </button>
 
         {exportData && viewMode === 'table' && (
           <div className="privacy-summary-grid">
             <div className="privacy-summary-item">
-              <div className="privacy-summary-label">Email tài khoản</div>
+              <div className="privacy-summary-label">{t('Email tài khoản', 'Account Email')}</div>
               <div className="privacy-summary-value" style={{ fontSize: '0.9rem' }}>
                 {exportData.email || '—'}
               </div>
             </div>
             <div className="privacy-summary-item">
-              <div className="privacy-summary-label">Hồ sơ cá nhân</div>
+              <div className="privacy-summary-label">{t('Hồ sơ cá nhân', 'Profile')}</div>
               <div className="privacy-summary-value">
-                {exportData.data?.profile?.length || 0} bản ghi
+                {exportData.data?.profile?.length || 0} {t('bản ghi', 'records')}
               </div>
             </div>
             <div className="privacy-summary-item">
-              <div className="privacy-summary-label">Ghi chú sinh hiệu</div>
+              <div className="privacy-summary-label">{t('Ghi chú sinh hiệu', 'Vital Notes')}</div>
               <div className="privacy-summary-value">
-                {exportData.data?.vitals?.length || 0} bản ghi
+                {exportData.data?.vitals?.length || 0} {t('bản ghi', 'records')}
               </div>
             </div>
             <div className="privacy-summary-item">
-              <div className="privacy-summary-label">Lịch tập luyện</div>
+              <div className="privacy-summary-label">{t('Lịch tập luyện', 'Workout Schedule')}</div>
               <div className="privacy-summary-value">
-                {exportData.data?.workouts?.length || 0} bản ghi
+                {exportData.data?.workouts?.length || 0} {t('bản ghi', 'records')}
               </div>
             </div>
             <div className="privacy-summary-item">
-              <div className="privacy-summary-label">Trạng thái sức khỏe</div>
+              <div className="privacy-summary-label">{t('Trạng thái sức khỏe', 'Health States')}</div>
               <div className="privacy-summary-value">
-                {exportData.data?.health_states?.length || 0} bản ghi
+                {exportData.data?.health_states?.length || 0} {t('bản ghi', 'records')}
               </div>
             </div>
           </div>
@@ -270,11 +281,14 @@ const PrivacyCenter = ({ onAccountDeleted, onHealthDataCleared }) => {
         <div className="privacy-card-header">
           <h3 className="privacy-card-title">
             <Trash2 size={18} />
-            2. Xóa dữ liệu sức khỏe (Clear Health Logs)
+            {t('2. Xóa dữ liệu sức khỏe (Clear Health Logs)', '2. Clear Health Logs')}
           </h3>
         </div>
         <p className="privacy-card-desc">
-          Xóa sạch lịch sử sinh hiệu, ghi chú chỉ số cá nhân và trạng thái cảnh báo sức khỏe. Tài khoản đăng nhập, Nickname, Avatar và điểm thưởng XP vẫn được giữ nguyên.
+          {t(
+            'Xóa sạch lịch sử sinh hiệu, ghi chú chỉ số cá nhân và trạng thái cảnh báo sức khỏe. Tài khoản đăng nhập, Nickname, Avatar và điểm thưởng XP vẫn được giữ nguyên.',
+            'Delete all vital history, personal metric notes, and health alert states. Your login account, Nickname, Avatar, and XP rewards are preserved.'
+          )}
         </p>
         <button
           type="button"
@@ -283,7 +297,7 @@ const PrivacyCenter = ({ onAccountDeleted, onHealthDataCleared }) => {
           disabled={loadingClear}
         >
           <Trash2 size={15} />
-          Xóa dữ liệu sức khỏe
+          {t('Xóa dữ liệu sức khỏe', 'Clear health logs')}
         </button>
       </section>
 
@@ -292,11 +306,14 @@ const PrivacyCenter = ({ onAccountDeleted, onHealthDataCleared }) => {
         <div className="privacy-card-header">
           <h3 className="privacy-card-title" style={{ color: 'var(--med-danger, #be123c)' }}>
             <AlertTriangle size={18} />
-            3. Xóa vĩnh viễn tài khoản &amp; toàn bộ dữ liệu
+            {t('3. Xóa vĩnh viễn tài khoản & toàn bộ dữ liệu', '3. Permanently Delete Account & All Data')}
           </h3>
         </div>
         <p className="privacy-card-desc">
-          Hành động này sẽ xóa đồng bộ toàn bộ dữ liệu của bạn khỏi PostgreSQL và xóa vĩnh viễn tài khoản khỏi hệ thống xác thực. Không thể hoàn tác.
+          {t(
+            'Hành động này sẽ xóa đồng bộ toàn bộ dữ liệu của bạn khỏi PostgreSQL và xóa vĩnh viễn tài khoản khỏi hệ thống xác thực. Không thể hoàn tác.',
+            'This action will permanently delete all your data from PostgreSQL and remove your account from authentication. This cannot be undone.'
+          )}
         </p>
         <button
           type="button"
@@ -307,7 +324,7 @@ const PrivacyCenter = ({ onAccountDeleted, onHealthDataCleared }) => {
           }}
         >
           <AlertTriangle size={15} />
-          Xóa vĩnh viễn tài khoản
+          {t('Xóa vĩnh viễn tài khoản', 'Delete account permanently')}
         </button>
       </section>
 
@@ -317,10 +334,13 @@ const PrivacyCenter = ({ onAccountDeleted, onHealthDataCleared }) => {
           <div className="privacy-modal">
             <h3 style={{ color: 'var(--med-warning, #b45309)' }}>
               <AlertTriangle size={20} />
-              Xác nhận xóa nhật ký sức khỏe
+              {t('Xác nhận xóa nhật ký sức khỏe', 'Confirm Clear Health Logs')}
             </h3>
             <p>
-              Bạn có chắc chắn muốn xóa toàn bộ lịch sử sinh hiệu và trạng thái sức khỏe? Nickname, Avatar và điểm XP của bạn sẽ được giữ nguyên.
+              {t(
+                'Bạn có chắc chắn muốn xóa toàn bộ lịch sử sinh hiệu và trạng thái sức khỏe? Nickname, Avatar và điểm XP của bạn sẽ được giữ nguyên.',
+                'Are you sure you want to delete all vital history and health states? Your Nickname, Avatar, and XP will be kept.'
+              )}
             </p>
             <div className="privacy-modal-actions">
               <button
@@ -329,7 +349,7 @@ const PrivacyCenter = ({ onAccountDeleted, onHealthDataCleared }) => {
                 onClick={() => setShowClearModal(false)}
                 disabled={loadingClear}
               >
-                Hủy
+                {t('Hủy', 'Cancel')}
               </button>
               <button
                 type="button"
@@ -337,7 +357,7 @@ const PrivacyCenter = ({ onAccountDeleted, onHealthDataCleared }) => {
                 onClick={handleClearHealthLogs}
                 disabled={loadingClear}
               >
-                {loadingClear ? 'Đang xóa...' : 'Xác nhận xóa'}
+                {loadingClear ? t('Đang xóa...', 'Clearing...') : t('Xác nhận xóa', 'Confirm clear')}
               </button>
             </div>
           </div>
@@ -350,18 +370,21 @@ const PrivacyCenter = ({ onAccountDeleted, onHealthDataCleared }) => {
           <div className="privacy-modal">
             <h3>
               <AlertTriangle size={20} />
-              Cảnh báo: Xóa vĩnh viễn tài khoản
+              {t('Cảnh báo: Xóa vĩnh viễn tài khoản', 'Warning: Permanent Account Deletion')}
             </h3>
             <p>
-              Hành động này <strong>không thể hoàn tác</strong>. Toàn bộ hồ sơ, lịch sử sinh hiệu, lịch tập luyện và tài khoản đăng nhập sẽ bị xóa vĩnh viễn.
+              {t(
+                'Hành động này không thể hoàn tác. Toàn bộ hồ sơ, lịch sử sinh hiệu, lịch tập luyện và tài khoản đăng nhập sẽ bị xóa vĩnh viễn.',
+                'This action cannot be undone. All profile data, vital logs, workout schedules, and your login account will be permanently deleted.'
+              )}
             </p>
             <p>
-              Vui lòng nhập chính xác <strong>XOA</strong> vào ô bên dưới để xác nhận:
+              {t('Vui lòng nhập chính xác XOA vào ô bên dưới để xác nhận:', 'Please type XOA below to confirm:')}
             </p>
             <input
               type="text"
               className="privacy-modal-input"
-              placeholder='Nhập "XOA" để xác nhận'
+              placeholder={t('Nhập "XOA" để xác nhận', 'Type "XOA" to confirm')}
               value={confirmText}
               onChange={(e) => setConfirmText(e.target.value)}
             />
@@ -372,7 +395,7 @@ const PrivacyCenter = ({ onAccountDeleted, onHealthDataCleared }) => {
                 onClick={() => setShowDeleteModal(false)}
                 disabled={loadingDelete}
               >
-                Hủy
+                {t('Hủy', 'Cancel')}
               </button>
               <button
                 type="button"
@@ -380,7 +403,7 @@ const PrivacyCenter = ({ onAccountDeleted, onHealthDataCleared }) => {
                 disabled={confirmText !== 'XOA' || loadingDelete}
                 onClick={handleDeleteAccount}
               >
-                {loadingDelete ? 'Đang xóa...' : 'Xóa vĩnh viễn tài khoản'}
+                {loadingDelete ? t('Đang xóa...', 'Deleting...') : t('Xóa vĩnh viễn tài khoản', 'Delete account permanently')}
               </button>
             </div>
           </div>
