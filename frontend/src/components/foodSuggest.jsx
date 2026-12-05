@@ -1,3 +1,5 @@
+import { apiFetch, getToken } from '../apiFetch';
+import { API_BASE_URL } from '../config';
 import { useState, useEffect } from 'react';
 import "../style/foodSuggestForm.css";
 import "../style/foodSuggestResult.css";
@@ -22,15 +24,31 @@ const FoodSuggest = () => {
     useEffect(() => {
         const fetchUserProfile = async () => {
             try {
-                const token = localStorage.getItem('token');
-                const response = await fetch('http://localhost:8000/profile', {
-                    headers: {
-                        'Authorization': `Bearer ${token}`,
-                    },
-                });
+                const token = getToken();
+                let data = null;
+                if (token) {
+                    const res = await apiFetch(`${API_BASE_URL}/profiles/me`, {
+                        headers: {
+                            'Authorization': `Bearer ${token}`,
+                        },
+                    });
+                    if (res.ok) {
+                        data = await res.json();
+                    }
+                }
 
-                if (response.ok) {
-                    const data = await response.json();
+                if (!data) {
+                    const fallbackRes = await apiFetch(`${API_BASE_URL}/profile`, {
+                        headers: {
+                            'Authorization': `Bearer ${token}`,
+                        },
+                    });
+                    if (fallbackRes.ok) {
+                        data = await fallbackRes.json();
+                    }
+                }
+
+                if (data) {
                     setProfile(data);
                     
                     if (data.goal) {
@@ -110,8 +128,9 @@ const FoodSuggest = () => {
         if (isRefresh && resultData?.meals) {
             resultData.meals.forEach(m => {
                 if (m.name) {
-                    // Cắt bỏ phần cơm nếu có dạng "Tên món + 150g cơm"
-                    const baseName = m.name.split('+')[0].trim();
+                    // Cắt bỏ phần cơm và hệ số khẩu phần (VD: "Phở bò (x1.5 phần) + 150g cơm" -> "Phở bò")
+                    let baseName = m.name.split('+')[0].trim();
+                    baseName = baseName.replace(/\s*\(x[0-9.]+\s*phần\)/i, '').trim();
                     currentDishes.push(baseName);
                 }
             });
@@ -124,6 +143,9 @@ const FoodSuggest = () => {
             .map(item => ALLERGEN_MAP[item] || item)
             .join(';');
 
+        const activityMinutesByFrequency = { 1: 60, 2: 120, 3: 180 };
+        const profileFreeMinutes = Number(profile?.free_minutes_per_week);
+        const derivedFreeMinutes = activityMinutesByFrequency[Number(profile?.activity_frequency)];
         const payload = {
             ...formData,
             diet_type: DIET_MAP[formData.diet_type] || formData.diet_type,
@@ -132,14 +154,25 @@ const FoodSuggest = () => {
             protein_need: Number(profile?.protein) || Number(formData.protein_need) || 0,
             daily_budget: Number(formData.daily_budget) || 0,
             exclude_dishes: currentDishes,
+            food_recommendation: profile?.food_recommendation || "",
+            height_cm: Number(profile?.height) || null,
+            weight_kg: Number(profile?.weight) || null,
+            age: profile?.birth_year ? new Date().getFullYear() - Number(profile.birth_year) : null,
+            free_minutes_per_week: Number.isFinite(profileFreeMinutes) && profileFreeMinutes >= 0
+                ? profileFreeMinutes
+                : (derivedFreeMinutes ?? null),
+            medical_conditions: Array.isArray(profile?.medical_conditions)
+                ? profile.medical_conditions
+                : (profile?.medical_conditions ? [String(profile.medical_conditions)] : []),
+            user_notes: profile?.user_notes || "",
         };
 
         try {
-            const response = await fetch('http://localhost:8000/food-suggest', {
+            const response = await apiFetch(`${API_BASE_URL}/food-suggest`, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${localStorage.getItem('token')}`,
+                    'Authorization': `Bearer ${getToken()}`,
                 },
                 body: JSON.stringify(payload),
             });
@@ -173,11 +206,21 @@ const FoodSuggest = () => {
         </header>
 
         {profile && (
-            <div className="food-profile-sync-badge">
-                <span className="food-sync-icon">💡</span>
-                <span className="food-sync-text">
-                    Chỉ số từ hồ sơ: <strong>{profile.tdee} kcal/ngày</strong> • <strong>{profile.protein}g protein/ngày</strong>
-                </span>
+            <div className="food-profile-sync-wrapper">
+                <div className="food-profile-sync-badge">
+                    <span className="food-sync-icon">💡</span>
+                    <span className="food-sync-text">
+                        Chỉ số từ hồ sơ: <strong>{profile.tdee} kcal/ngày</strong> • <strong>{profile.protein}g protein/ngày</strong>
+                    </span>
+                </div>
+                {profile.food_recommendation && (
+                    <div className="food-recommendation-pill">
+                        <span className="food-rec-icon">🩺</span>
+                        <span className="food-rec-text">
+                            <strong>Lưu ý sức khỏe / Y tế:</strong> {profile.food_recommendation}
+                        </span>
+                    </div>
+                )}
             </div>
         )}
 
@@ -217,15 +260,21 @@ const FoodSuggest = () => {
                         <span className="food-quiz-label-icon">🎯</span> Mục tiêu của bạn
                     </div>
                     <div className="food-option-list">
-                        {['Tăng cơ', 'Giảm cân', 'Cân bằng'].map(aim => (
+                        {['Tăng cơ', 'Giảm cân', 'Cân bằng'].map(aim => {
+                            const isYouth = profile?.birth_year && new Date().getFullYear() - Number(profile.birth_year) < 18;
+                            const displayLabel = isYouth && aim === 'Giảm cân'
+                                ? 'Cân bằng năng lượng & hỗ trợ phát triển thể chất'
+                                : aim;
+                            return (
                             <label className="food-option-item" key={aim}>
                                 <input type="radio" name="aim" value={aim} checked={formData.aim === aim} onChange={handleInputChange} />
                                 <span className="food-option-chip">
                                     <span className="food-option-chip-icon">{aim === 'Tăng cơ' ? '💪' : aim === 'Giảm cân' ? '🏃' : '⚖️'}</span>
-                                    {aim}
+                                    {displayLabel}
                                 </span>
                             </label>
-                        ))}
+                            );
+                        })}
                     </div>
                 </div>
 
@@ -265,7 +314,7 @@ const FoodSuggest = () => {
                 </div>
 
                 <button type="submit" className="food-btn-submit" disabled={!formData.daily_budget || fetchingProfile}>
-                    <span>✨</span> Gợi ý thực đơn AI
+                    Gợi ý thực đơn AI
                 </button>
             </form>
         )}
@@ -303,6 +352,16 @@ const FoodSuggest = () => {
                         </div>
                     </div>
                 </div>
+
+                {resultData.nutrition_note && (
+                    <div className="food-nutrition-note-card">
+                        <div className="food-nutrition-note-header">
+                            <span className="food-nutrition-note-icon">💡</span>
+                            <span className="food-nutrition-note-title">Phân tích & Lý do gợi ý thực đơn</span>
+                        </div>
+                        <p className="food-nutrition-note-content">{resultData.nutrition_note}</p>
+                    </div>
+                )}
 
                 <div className="food-daily-stats">
                     <div className="food-stat-card">
@@ -365,6 +424,23 @@ const FoodSuggest = () => {
 
                                 <div className="food-meal-ingredients">
                                     <strong>Nguyên liệu:</strong> {meal.ingredients}
+                                </div>
+
+                                <div className="food-meal-citation" style={{
+                                    marginTop: '8px',
+                                    padding: '6px 10px',
+                                    background: 'rgba(2, 132, 199, 0.05)',
+                                    borderLeft: '2px solid #0284c7',
+                                    borderRadius: '4px',
+                                    fontSize: '0.74rem'
+                                }}>
+                                    <div style={{ fontWeight: 700, color: '#64748b', textTransform: 'uppercase', fontSize: '0.66rem' }}>
+                                        Nguồn dữ liệu:
+                                    </div>
+                                    <div style={{ color: '#334155', fontStyle: 'italic', marginTop: '2px' }}>
+                                        {meal.source_citation || "Chưa ghi nguồn dữ liệu"}
+                                        {meal.valid_period && ` · Mốc dữ liệu: ${meal.valid_period}`}
+                                    </div>
                                 </div>
                             </div>
                         </div>

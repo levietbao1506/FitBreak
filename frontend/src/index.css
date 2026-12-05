@@ -1,60 +1,73 @@
 :root {
-  --bg-base: #080a12;
-  --bg-surface: #101424;
-  --bg-surface-elevated: #161c33;
-  --bg-surface-hover: #1c233f;
-  --bg-glass: rgba(16, 20, 36, 0.85);
-  --bg-glass-card: rgba(22, 28, 51, 0.65);
+  /* -------------------------------------------------------------
+     CLINICAL BLUE MEDICAL DESIGN SYSTEM (60 - 30 - 10)
+     60% Neutral Ground: Nền xanh dương dịu mát y tế (Slate / Medical Cyan Blue)
+     30% Secondary Surfaces & Hairline Borders (#FFFFFF cards + subtle borders)
+     10% Clinical Accent: Sky & Ocean Blue tin cậy, chuẩn mực
+     ------------------------------------------------------------- */
+  --bg-base: #f0f7fc;           /* Nền xanh dương nhạt y tế chuyên sâu, êm dịu mắt */
+  --bg-canvas: #f0f7fc;
+  --bg-surface: #ffffff;        /* Mặt thẻ trắng tinh sạch */
+  --bg-surface-elevated: #ffffff;
+  --bg-surface-hover: #e0f2fe;   /* Ánh xanh hover nhẹ */
+  --bg-surface-subtle: #f8fafc;
   
-  --border-subtle: rgba(255, 255, 255, 0.08);
-  --border-medium: rgba(255, 255, 255, 0.14);
-  --border-glow: rgba(139, 92, 246, 0.4);
-  --border-cyan: rgba(56, 189, 248, 0.35);
+  /* Hairline borders - Đường viền 1px tinh tế */
+  --border-subtle: #e2e8f0;      /* Slate 200 mảnh mai */
+  --border-medium: #cbd5e1;      /* Slate 300 */
+  --border-strong: #94a3b8;
+  --border-focus: #0284c7;
 
-  --accent-purple: #8b5cf6;
-  --accent-purple-hover: #7c3aed;
-  --accent-purple-glow: rgba(139, 92, 246, 0.3);
-  
-  --accent-cyan: #38bdf8;
-  --accent-cyan-hover: #0284c7;
-  --accent-cyan-glow: rgba(56, 189, 248, 0.25);
+  /* Accent: Xanh dương y tế lâm sàng (Clinical Medical Blue) */
+  --accent-primary: #0284c7;        /* Sky 600 - Main Medical Trust */
+  --accent-primary-hover: #0369a1;  /* Sky 700 */
+  --accent-primary-light: #e0f2fe;  /* Sky 100 */
+  --accent-primary-border: #bae6fd; /* Sky 200 */
 
-  --accent-emerald: #10b981;
-  --accent-emerald-hover: #059669;
-  --accent-emerald-glow: rgba(16, 185, 129, 0.25);
+  --accent-secondary: #0369a1;      /* Deep Sky Blue */
+  --accent-secondary-hover: #075985;
+  --accent-secondary-light: #f0f9ff;
 
-  --accent-amber: #f59e0b;
-  --accent-amber-glow: rgba(245, 158, 11, 0.25);
+  --accent-emerald: #15803d;        /* Green 700 - Chỉ số an toàn */
+  --accent-emerald-bg: #f0fdf4;
+  --accent-emerald-border: #bbf7d0;
 
-  --accent-rose: #f43f5e;
-  --accent-rose-hover: #e11d48;
-  --accent-rose-glow: rgba(244, 63, 94, 0.3);
+  --accent-amber: #b45309;          /* Amber 700 - Lưu ý y tế */
+  --accent-amber-bg: #fffbeb;
+  --accent-amber-border: #fde68a;
 
-  --text-primary: #f8fafc;
-  --text-secondary: #94a3b8;
-  --text-muted: #64748b;
-  --text-inverse: #080a12;
+  --accent-rose: #be123c;           /* Rose 700 - Cảnh báo */
+  --accent-rose-bg: #fff1f2;
+  --accent-rose-border: #fecdd3;
 
-  --font-sans: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  /* Typography: Độ tương phản cao, dễ đọc */
+  --text-primary: #0f172a;          /* Slate 900 */
+  --text-secondary: #334155;        /* Slate 700 */
+  --text-muted: #64748b;            /* Slate 500 */
+  --text-subtle: #94a3b8;           /* Slate 400 */
+  --text-inverse: #ffffff;
 
-  --radius-xs: 4px;
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 16px;
-  --radius-xl: 24px;
+  --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* Hairline precision geometry */
+  --radius-xs: 3px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 18px;
   --radius-full: 9999px;
 
-  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.25);
-  --shadow-md: 0 8px 24px -4px rgba(0, 0, 0, 0.45);
-  --shadow-lg: 0 16px 40px -8px rgba(0, 0, 0, 0.65);
-  --shadow-glow-purple: 0 0 25px rgba(139, 92, 246, 0.25);
-  --shadow-glow-rose: 0 0 25px rgba(244, 63, 94, 0.3);
-  --shadow-glow-emerald: 0 0 25px rgba(16, 185, 129, 0.25);
+  /* Physical Shadow Hierarchy */
+  --shadow-xs: 0 1px 2px 0 rgba(15, 23, 42, 0.04);
+  --shadow-sm: 0 1px 3px 0 rgba(15, 23, 42, 0.06), 0 1px 2px -1px rgba(15, 23, 42, 0.06);
+  --shadow-md: 0 4px 12px -2px rgba(15, 23, 42, 0.06), 0 2px 6px -1px rgba(15, 23, 42, 0.04);
+  --shadow-lg: 0 12px 28px -6px rgba(15, 23, 42, 0.08), 0 4px 10px -2px rgba(15, 23, 42, 0.03);
 
-  --transition-fast: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
-  --transition-normal: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
-  --transition-slow: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+  /* Natural physics transitions */
+  --transition-fast: all 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  --transition-normal: all 260ms cubic-bezier(0.16, 1, 0.3, 1);
+  --transition-slow: all 450ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 *, *::before, *::after {
@@ -68,7 +81,7 @@ html, body {
   color: var(--text-primary);
   font-family: var(--font-sans);
   font-size: 15px;
-  line-height: 1.5;
+  line-height: 1.55;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
@@ -83,22 +96,42 @@ html, body {
   max-width: 100%;
   display: flex;
   flex-direction: column;
-  background-color: var(--bg-base);
+  background-color: #f0f7fc;
   background-image: 
-    radial-gradient(ellipse 80% 50% at 50% -20%, rgba(139, 92, 246, 0.12), transparent),
-    radial-gradient(ellipse 60% 40% at 100% 100%, rgba(56, 189, 248, 0.05), transparent);
+    radial-gradient(ellipse 70% 45% at 50% 0%, rgba(2, 132, 199, 0.07), transparent 70%),
+    radial-gradient(ellipse 60% 40% at 100% 100%, rgba(56, 189, 248, 0.05), transparent 70%);
   background-attachment: fixed;
 }
 
+/* Editorial Typography */
 h1, h2, h3, h4, h5, h6 {
   color: var(--text-primary);
   font-weight: 700;
-  letter-spacing: -0.025em;
-  line-height: 1.25;
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+}
+
+h1 {
+  font-size: 2rem;
+  letter-spacing: -0.035em;
+  font-weight: 800;
+}
+
+h2 {
+  font-size: 1.5rem;
+  letter-spacing: -0.03em;
+  font-weight: 700;
+}
+
+h3 {
+  font-size: 1.15rem;
+  letter-spacing: -0.02em;
+  font-weight: 600;
 }
 
 p {
   color: var(--text-secondary);
+  max-width: 65ch; /* Maintain optimal reading line-length */
 }
 
 a {
@@ -116,11 +149,18 @@ button {
   cursor: pointer;
   background: none;
   border: none;
+  transition: var(--transition-fast);
 }
 
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 2px;
+}
+
+/* Crafted Micro-details: Scrollbar & Text Selection */
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
 }
 
 ::-webkit-scrollbar-track {
@@ -128,15 +168,15 @@ button {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #232a47;
+  background: rgba(24, 24, 27, 0.16);
   border-radius: var(--radius-full);
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #37426b;
+  background: rgba(24, 24, 27, 0.28);
 }
 
 ::selection {
-  background: rgba(139, 92, 246, 0.4);
-  color: #ffffff;
+  background: rgba(15, 118, 110, 0.18);
+  color: var(--text-primary);
 }

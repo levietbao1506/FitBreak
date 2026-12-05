@@ -1,37 +1,37 @@
-type,exercise,level of physical activity,time_need,body_part
-cardio,HIIT,heavy,10,full_body
-cardio,LISS,medium,20,full_body
-cardio,Walking,light,30,full_body
-resistance_training,Standard Push-Up,heavy,8,chest
-resistance_training,Incline Push-Up,medium,6,chest
-resistance_training,Knee Push-Up,light,4,chest
-resistance_training,Dumbbell Row,heavy,8,back
-resistance_training,Resistance Band Row,medium,6,back
-resistance_training,Prone Cobra Pose,light,4,back
-resistance_training,Goblet Squat,heavy,8,quads
-resistance_training,Bodyweight Squat,medium,6,quads
-resistance_training,Chair Squat,light,4,quads
-resistance_training,Dumbbell Romanian Deadlift,heavy,8,hamstrings_glutes
-resistance_training,Banded Glute Bridge,medium,6,hamstrings_glutes
-resistance_training,Bodyweight Glute Bridge,light,4,hamstrings_glutes
-resistance_training,Dumbbell Overhead Press,heavy,8,shoulders
-resistance_training,Dumbbell Lateral Raise,medium,6,shoulders
-resistance_training,Band Pull-Apart,light,4,shoulders
-resistance_training,Hanging Knee Raise,heavy,8,core
-resistance_training,Forearm Plank,medium,5,core
-resistance_training,Dead Bug,light,4,core
-pilates,The Teaser,heavy,4,core
-pilates,Pilates Push-Up to Pike,heavy,4,chest
-pilates,Side Plank with Leg Lift,heavy,4,hamstrings_glutes
-pilates,Advanced Swimming,heavy,4,back
-pilates,The Hundred,heavy,4,full_body
-pilates,Pilates Roll-Up,medium,4,core
-pilates,Prone Swan Dive Prep,medium,3,back
-pilates,Side Kick Series,medium,4,hamstrings_glutes
-pilates,Kneeling Arm & Leg Reach,medium,3,full_body
-pilates,Double Leg Stretch,medium,3,core
-pilates,Toe Taps,light,3,core
-pilates,Cat-Cow Stretch,light,3,back
-pilates,Clamshell,light,3,glutes
-pilates,Pelvic Curl,light,3,hamstrings_glutes
-pilates,Bird-Dog,light,3,full_body
+type,exercise,level of physical activity,time_need,body_part,limitation_type,source_citation
+cardio,HIIT,heavy,10,full_body,"Mô tả bài tập chỉ mang tính hướng dẫn cơ bản; người mới bắt đầu cần khởi động kỹ và ưu tiên đúng kỹ thuật trước khi tăng mức độ nặng. Chỉ dành cho người không có tiền sử chấn thương khớp gối, lưng dưới, thoát vị đĩa đệm hoặc bệnh lý tim mạch.",Megagym Dataset
+cardio,LISS,medium,20,full_body,Mô tả bài tập chỉ mang tính hướng dẫn cơ bản; người mới bắt đầu cần khởi động kỹ và ưu tiên đúng kỹ thuật trước khi tăng mức độ nặng.,Megagym Dataset
+cardio,Walking,light,30,full_body,Mô tả bài tập chỉ mang tính hướng dẫn cơ bản; người mới bắt đầu cần khởi động kỹ và ưu tiên đúng kỹ thuật trước khi tăng mức độ nặng.,Megagym Dataset
+resistance_training,Standard Push-Up,heavy,8,chest,"Mô tả bài tập chỉ mang tính hướng dẫn cơ bản; người mới bắt đầu cần khởi động kỹ và ưu tiên đúng kỹ thuật trước khi tăng mức độ nặng. Chỉ dành cho người không có tiền sử chấn thương khớp gối, lưng dưới, thoát vị đĩa đệm hoặc bệnh lý tim mạch.",Megagym Dataset
+resistance_training,Incline Push-Up,medium,6,chest,"Mô tả bài tập chỉ mang tính hướng dẫn cơ bản; người mới bắt đầu cần khởi động kỹ và ưu tiên đúng kỹ thuật trước khi tăng mức độ nặng. Chỉ dành cho người không có tiền sử chấn thương khớp gối, lưng dưới, thoát vị đĩa đệm hoặc bệnh lý tim mạch.",Megagym Dataset
+resistance_training,Knee Push-Up,light,4,chest,"Mô tả bài tập chỉ mang tính hướng dẫn cơ bản; người mới bắt đầu cần khởi động kỹ và ưu tiên đúng kỹ thuật trước khi tăng mức độ nặng. Chỉ dành cho người không có tiền sử chấn thương khớp gối, lưng dưới, thoát vị đĩa đệm hoặc bệnh lý tim mạch.",Megagym Dataset
+resistance_training,Dumbbell Row,heavy,8,back,"Mô tả bài tập chỉ mang tính hướng dẫn cơ bản; người mới bắt đầu cần khởi động kỹ và ưu tiên đúng kỹ thuật trước khi tăng mức độ nặng. Chỉ dành cho người không có tiền sử chấn thương khớp gối, lưng dưới, thoát vị đĩa đệm hoặc bệnh lý tim mạch.",Megagym Dataset
+resistance_training,Resistance Band Row,medium,6,back,"Mô tả bài tập chỉ mang tính hướng dẫn cơ bản; người mới bắt đầu cần khởi động kỹ và ưu tiên đúng kỹ thuật trước khi tăng mức độ nặng. Chỉ dành cho người không có tiền sử chấn thương khớp gối, lưng dưới, thoát vị đĩa đệm hoặc bệnh lý tim mạch.",Megagym Dataset
+resistance_training,Prone Cobra Pose,light,4,back,"Mô tả bài tập chỉ mang tính hướng dẫn cơ bản; người mới bắt đầu cần khởi động kỹ và ưu tiên đúng kỹ thuật trước khi tăng mức độ nặng. Chỉ dành cho người không có tiền sử chấn thương khớp gối, lưng dưới, thoát vị đĩa đệm hoặc bệnh lý tim mạch.",Megagym Dataset
+resistance_training,Goblet Squat,heavy,8,quads,"Mô tả bài tập chỉ mang tính hướng dẫn cơ bản; người mới bắt đầu cần khởi động kỹ và ưu tiên đúng kỹ thuật trước khi tăng mức độ nặng. Chỉ dành cho người không có tiền sử chấn thương khớp gối, lưng dưới, thoát vị đĩa đệm hoặc bệnh lý tim mạch.",Megagym Dataset
+resistance_training,Bodyweight Squat,medium,6,quads,"Mô tả bài tập chỉ mang tính hướng dẫn cơ bản; người mới bắt đầu cần khởi động kỹ và ưu tiên đúng kỹ thuật trước khi tăng mức độ nặng. Chỉ dành cho người không có tiền sử chấn thương khớp gối, lưng dưới, thoát vị đĩa đệm hoặc bệnh lý tim mạch.",Megagym Dataset
+resistance_training,Chair Squat,light,4,quads,"Mô tả bài tập chỉ mang tính hướng dẫn cơ bản; người mới bắt đầu cần khởi động kỹ và ưu tiên đúng kỹ thuật trước khi tăng mức độ nặng. Chỉ dành cho người không có tiền sử chấn thương khớp gối, lưng dưới, thoát vị đĩa đệm hoặc bệnh lý tim mạch.",Megagym Dataset
+resistance_training,Dumbbell Romanian Deadlift,heavy,8,hamstrings_glutes,"Mô tả bài tập chỉ mang tính hướng dẫn cơ bản; người mới bắt đầu cần khởi động kỹ và ưu tiên đúng kỹ thuật trước khi tăng mức độ nặng. Chỉ dành cho người không có tiền sử chấn thương khớp gối, lưng dưới, thoát vị đĩa đệm hoặc bệnh lý tim mạch.",Megagym Dataset
+resistance_training,Banded Glute Bridge,medium,6,hamstrings_glutes,"Mô tả bài tập chỉ mang tính hướng dẫn cơ bản; người mới bắt đầu cần khởi động kỹ và ưu tiên đúng kỹ thuật trước khi tăng mức độ nặng. Chỉ dành cho người không có tiền sử chấn thương khớp gối, lưng dưới, thoát vị đĩa đệm hoặc bệnh lý tim mạch.",Megagym Dataset
+resistance_training,Bodyweight Glute Bridge,light,4,hamstrings_glutes,"Mô tả bài tập chỉ mang tính hướng dẫn cơ bản; người mới bắt đầu cần khởi động kỹ và ưu tiên đúng kỹ thuật trước khi tăng mức độ nặng. Chỉ dành cho người không có tiền sử chấn thương khớp gối, lưng dưới, thoát vị đĩa đệm hoặc bệnh lý tim mạch.",Megagym Dataset
+resistance_training,Dumbbell Overhead Press,heavy,8,shoulders,"Mô tả bài tập chỉ mang tính hướng dẫn cơ bản; người mới bắt đầu cần khởi động kỹ và ưu tiên đúng kỹ thuật trước khi tăng mức độ nặng. Chỉ dành cho người không có tiền sử chấn thương khớp gối, lưng dưới, thoát vị đĩa đệm hoặc bệnh lý tim mạch.",Megagym Dataset
+resistance_training,Dumbbell Lateral Raise,medium,6,shoulders,"Mô tả bài tập chỉ mang tính hướng dẫn cơ bản; người mới bắt đầu cần khởi động kỹ và ưu tiên đúng kỹ thuật trước khi tăng mức độ nặng. Chỉ dành cho người không có tiền sử chấn thương khớp gối, lưng dưới, thoát vị đĩa đệm hoặc bệnh lý tim mạch.",Megagym Dataset
+resistance_training,Band Pull-Apart,light,4,shoulders,"Mô tả bài tập chỉ mang tính hướng dẫn cơ bản; người mới bắt đầu cần khởi động kỹ và ưu tiên đúng kỹ thuật trước khi tăng mức độ nặng. Chỉ dành cho người không có tiền sử chấn thương khớp gối, lưng dưới, thoát vị đĩa đệm hoặc bệnh lý tim mạch.",Megagym Dataset
+resistance_training,Hanging Knee Raise,heavy,8,core,"Mô tả bài tập chỉ mang tính hướng dẫn cơ bản; người mới bắt đầu cần khởi động kỹ và ưu tiên đúng kỹ thuật trước khi tăng mức độ nặng. Chỉ dành cho người không có tiền sử chấn thương khớp gối, lưng dưới, thoát vị đĩa đệm hoặc bệnh lý tim mạch.",Megagym Dataset
+resistance_training,Forearm Plank,medium,5,core,"Mô tả bài tập chỉ mang tính hướng dẫn cơ bản; người mới bắt đầu cần khởi động kỹ và ưu tiên đúng kỹ thuật trước khi tăng mức độ nặng. Chỉ dành cho người không có tiền sử chấn thương khớp gối, lưng dưới, thoát vị đĩa đệm hoặc bệnh lý tim mạch.",Megagym Dataset
+resistance_training,Dead Bug,light,4,core,"Mô tả bài tập chỉ mang tính hướng dẫn cơ bản; người mới bắt đầu cần khởi động kỹ và ưu tiên đúng kỹ thuật trước khi tăng mức độ nặng. Chỉ dành cho người không có tiền sử chấn thương khớp gối, lưng dưới, thoát vị đĩa đệm hoặc bệnh lý tim mạch.",Megagym Dataset
+pilates,The Teaser,heavy,4,core,"Mô tả bài tập chỉ mang tính hướng dẫn cơ bản; người mới bắt đầu cần khởi động kỹ và ưu tiên đúng kỹ thuật trước khi tăng mức độ nặng. Chỉ dành cho người không có tiền sử chấn thương khớp gối, lưng dưới, thoát vị đĩa đệm hoặc bệnh lý tim mạch.",Megagym Dataset
+pilates,Pilates Push-Up to Pike,heavy,4,chest,"Mô tả bài tập chỉ mang tính hướng dẫn cơ bản; người mới bắt đầu cần khởi động kỹ và ưu tiên đúng kỹ thuật trước khi tăng mức độ nặng. Chỉ dành cho người không có tiền sử chấn thương khớp gối, lưng dưới, thoát vị đĩa đệm hoặc bệnh lý tim mạch.",Megagym Dataset
+pilates,Side Plank with Leg Lift,heavy,4,hamstrings_glutes,"Mô tả bài tập chỉ mang tính hướng dẫn cơ bản; người mới bắt đầu cần khởi động kỹ và ưu tiên đúng kỹ thuật trước khi tăng mức độ nặng. Chỉ dành cho người không có tiền sử chấn thương khớp gối, lưng dưới, thoát vị đĩa đệm hoặc bệnh lý tim mạch.",Megagym Dataset
+pilates,Advanced Swimming,heavy,4,back,"Mô tả bài tập chỉ mang tính hướng dẫn cơ bản; người mới bắt đầu cần khởi động kỹ và ưu tiên đúng kỹ thuật trước khi tăng mức độ nặng. Chỉ dành cho người không có tiền sử chấn thương khớp gối, lưng dưới, thoát vị đĩa đệm hoặc bệnh lý tim mạch.",Megagym Dataset
+pilates,The Hundred,heavy,4,full_body,"Mô tả bài tập chỉ mang tính hướng dẫn cơ bản; người mới bắt đầu cần khởi động kỹ và ưu tiên đúng kỹ thuật trước khi tăng mức độ nặng. Chỉ dành cho người không có tiền sử chấn thương khớp gối, lưng dưới, thoát vị đĩa đệm hoặc bệnh lý tim mạch.",Megagym Dataset
+pilates,Pilates Roll-Up,medium,4,core,Mô tả bài tập chỉ mang tính hướng dẫn cơ bản; người mới bắt đầu cần khởi động kỹ và ưu tiên đúng kỹ thuật trước khi tăng mức độ nặng.,Megagym Dataset
+pilates,Prone Swan Dive Prep,medium,3,back,Mô tả bài tập chỉ mang tính hướng dẫn cơ bản; người mới bắt đầu cần khởi động kỹ và ưu tiên đúng kỹ thuật trước khi tăng mức độ nặng.,Megagym Dataset
+pilates,Side Kick Series,medium,4,hamstrings_glutes,Mô tả bài tập chỉ mang tính hướng dẫn cơ bản; người mới bắt đầu cần khởi động kỹ và ưu tiên đúng kỹ thuật trước khi tăng mức độ nặng.,Megagym Dataset
+pilates,Kneeling Arm & Leg Reach,medium,3,full_body,Mô tả bài tập chỉ mang tính hướng dẫn cơ bản; người mới bắt đầu cần khởi động kỹ và ưu tiên đúng kỹ thuật trước khi tăng mức độ nặng.,Megagym Dataset
+pilates,Double Leg Stretch,medium,3,core,Mô tả bài tập chỉ mang tính hướng dẫn cơ bản; người mới bắt đầu cần khởi động kỹ và ưu tiên đúng kỹ thuật trước khi tăng mức độ nặng.,Megagym Dataset
+pilates,Toe Taps,light,3,core,Mô tả bài tập chỉ mang tính hướng dẫn cơ bản; người mới bắt đầu cần khởi động kỹ và ưu tiên đúng kỹ thuật trước khi tăng mức độ nặng.,Megagym Dataset
+pilates,Cat-Cow Stretch,light,3,back,Mô tả bài tập chỉ mang tính hướng dẫn cơ bản; người mới bắt đầu cần khởi động kỹ và ưu tiên đúng kỹ thuật trước khi tăng mức độ nặng.,Megagym Dataset
+pilates,Clamshell,light,3,glutes,Mô tả bài tập chỉ mang tính hướng dẫn cơ bản; người mới bắt đầu cần khởi động kỹ và ưu tiên đúng kỹ thuật trước khi tăng mức độ nặng.,Megagym Dataset
+pilates,Pelvic Curl,light,3,hamstrings_glutes,Mô tả bài tập chỉ mang tính hướng dẫn cơ bản; người mới bắt đầu cần khởi động kỹ và ưu tiên đúng kỹ thuật trước khi tăng mức độ nặng.,Megagym Dataset
+pilates,Bird-Dog,light,3,full_body,Mô tả bài tập chỉ mang tính hướng dẫn cơ bản; người mới bắt đầu cần khởi động kỹ và ưu tiên đúng kỹ thuật trước khi tăng mức độ nặng.,Megagym Dataset

@@ -1,9 +1,9 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel
 from typing import Optional, Union
 from app.core.token_authorization import token_authorization, tokenAuthorization
 from app.schemas.purchase import PurchaseRequest
-from app.core.purchaseFunction import purchase_item
+from app.services.game_transactions import game_transaction
 
 router = APIRouter()
 
@@ -41,53 +41,7 @@ def get_supabase_image_url(client, file_name: str):
         return None
     try:
         return client.storage.from_(SHOP_ASSET_BUCKET).get_public_url(file_name)
-    except Exception as e:
-        print(f"Lỗi lấy URL ảnh từ Supabase: {e}")
-        return None
-
-
-def get_item_category(item_name: str) -> str:
-    name_lower = (item_name or "").lower()
-    if "background" in name_lower:
-        return "background"
-    if "skin" in name_lower:
-        return "skin"
-    if "shirt" in name_lower:
-        return "shirt"
-    if "hair" in name_lower:
-        return "hair"
-    return "weapon"
-
-async def update_user_total_damage(user_id: str, token: tokenAuthorization):
-    try:
-        user_res = (
-            token.client.table("user")
-            .select(",".join(EQUIP_SLOTS))
-            .eq("user_id", user_id)
-            .execute()
-        )
-        if not user_res.data:
-            return
-
-        user_data = user_res.data[0]
-        equipped_names = [user_data.get(slot) for slot in EQUIP_SLOTS if user_data.get(slot)]
-
-        total_damage = 0
-
-        if equipped_names:
-            items_res = (
-                token.client.table("item")
-                .select("name, strength")
-                .in_("name", equipped_names)
-                .execute()
-            )
-            total_damage = sum((it.get("strength") or 0) for it in (items_res.data or []))
-
-        token.client.table("stats").update({"damage": total_damage}).eq("user_id", user_id).execute()
-
-        return total_damage
-    except Exception as e:
-        print(f"Lỗi cập nhật damage cho user {user_id}: {e}")
+    except Exception:
         return None
 
 
@@ -97,18 +51,24 @@ class EquipRequest(BaseModel):
 
 
 @router.get("/items")
-async def get_all_items(
+def get_all_items(
+    response: Response,
     user_id: Optional[str] = None,
+    offset: int = Query(0, ge=0),
+    limit: int = Query(40, ge=1, le=100),
     token: tokenAuthorization = Depends(token_authorization)
 ):
     try:
-        result = token.client.table("item").select("*").execute()
-        items = result.data or []
+        result = token.client.table("item").select("*").order("item_id").range(offset, offset + limit).execute()
+        items = (result.data or [])[:limit]
+        response.headers["X-Has-More"] = str(len(result.data or []) > limit).lower()
 
         equipped_names = set()
         owned_names = set()
 
         if user_id:
+            if user_id != token.user_id:
+                raise HTTPException(status_code=403, detail="Không có quyền truy cập tài nguyên này")
             user_res = token.client.table("user").select("background, skin, shirt, hair, weapon, inventory").eq("user_id", user_id).execute()
             if user_res.data:
                 u_data = user_res.data[0]
@@ -127,13 +87,17 @@ async def get_all_items(
             item["is_owned"] = (item_name in owned_names) or item["is_equipped"] or (item_price == 0)
 
         return items
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+    except HTTPException:
+        raise
+    except Exception:
+        raise HTTPException(status_code=503, detail="Không thể tải danh sách vật phẩm")
 
 
 @router.get("/user/equipped-avatar/{user_id}")
-async def get_user_equipped_avatar(user_id: str, token: tokenAuthorization = Depends(token_authorization)):
+def get_user_equipped_avatar(user_id: str, token: tokenAuthorization = Depends(token_authorization)):
     try:
+        if user_id != token.user_id:
+            raise HTTPException(status_code=403, detail="Không có quyền truy cập tài nguyên này")
         user_res = token.client.table("user").select("*").eq("user_id", user_id).execute()
         user_data = user_res.data[0] if user_res.data else {}
 
@@ -151,7 +115,9 @@ async def get_user_equipped_avatar(user_id: str, token: tokenAuthorization = Dep
             "hair": get_supabase_image_url(token.client, AVATAR_EQUIP_MAP.get(hair_name, hair_name)),
             "weapon": get_supabase_image_url(token.client, AVATAR_EQUIP_MAP.get(weapon_name, weapon_name)),
         }
-    except Exception as e:
+    except HTTPException:
+        raise
+    except Exception:
         return {
             "head": None,
             "background": None,
@@ -163,70 +129,14 @@ async def get_user_equipped_avatar(user_id: str, token: tokenAuthorization = Dep
 
 
 @router.post("/purchase")
-async def purchase(request: PurchaseRequest, token: tokenAuthorization = Depends(token_authorization)):
-    try:
-        res = await purchase_item(request.user_id, request.item_id, token)
-
-        if isinstance(res, dict) and res.get("success"):
-            try:
-                item_res = token.client.table("item").select("*").eq("item_id", request.item_id).execute()
-                if item_res.data:
-                    item_data = item_res.data[0]
-                    item_name = item_data.get("name")
-                    category = get_item_category(item_name)
-
-                    user_res = token.client.table("user").select("inventory").eq("user_id", request.user_id).execute()
-                    current_inv = []
-                    if user_res.data and user_res.data[0].get("inventory"):
-                        current_inv = user_res.data[0].get("inventory")
-
-                    if item_name not in current_inv:
-                        current_inv.append(item_name)
-
-                    token.client.table("user").update({
-                        "inventory": current_inv,
-                        category: item_name
-                    }).eq("user_id", request.user_id).execute()
-
-                    new_damage = await update_user_total_damage(request.user_id, token)
-                    if isinstance(res, dict):
-                        res["damage"] = new_damage
-
-            except Exception as e:
-                print(f"Lỗi cập nhật kho đồ/trang bị: {e}")
-
-        return res
-    except Exception as e:
-        print(f"Lỗi mua hàng Backend: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+def purchase(request: PurchaseRequest, token: tokenAuthorization = Depends(token_authorization)):
+    if request.user_id != token.user_id:
+        raise HTTPException(status_code=403, detail="Không có quyền mua vật phẩm cho tài khoản khác.")
+    return game_transaction("fitbreak_change_equipment", token.user_id, p_item=str(request.item_id), p_purchase=True)
 
 
 @router.post("/equip")
-async def equip_item(request: EquipRequest, token: tokenAuthorization = Depends(token_authorization)):
-    try:
-        item_res = token.client.table("item").select("*").eq("item_id", request.item_id).execute()
-        if not item_res.data:
-            raise HTTPException(status_code=404, detail="Không tìm thấy vật phẩm")
-
-        item_data = item_res.data[0]
-        item_name = item_data.get("name")
-        item_price = item_data.get("price", 0)
-        category = get_item_category(item_name)
-
-        if item_price > 0:
-            user_res = token.client.table("user").select("inventory").eq("user_id", request.user_id).execute()
-            inventory = (user_res.data[0].get("inventory") or []) if user_res.data else []
-            if item_name not in inventory:
-                raise HTTPException(status_code=400, detail="Bạn chưa sở hữu vật phẩm này!")
-
-        token.client.table("user").update({category: item_name}).eq("user_id", request.user_id).execute()
-
-        new_damage = await update_user_total_damage(request.user_id, token)
-
-        return {
-            "success": True,
-            "message": f"Đã trang bị {item_name}",
-            "damage": new_damage,
-        }
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+def equip_item(request: EquipRequest, token: tokenAuthorization = Depends(token_authorization)):
+    if request.user_id != token.user_id:
+        raise HTTPException(status_code=403, detail="Không có quyền thay đổi trang bị của tài khoản khác.")
+    return game_transaction("fitbreak_change_equipment", token.user_id, p_item=str(request.item_id), p_purchase=False)

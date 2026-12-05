@@ -1,4 +1,5 @@
 import LogOut from "./logOut";
+import CoinIcon from "./CoinIcon";
 
 const Header = ({ user, onLogout, activeTab, onSelectTab }) => {
   const coins = user?.coins || 0;
@@ -15,7 +16,7 @@ const Header = ({ user, onLogout, activeTab, onSelectTab }) => {
   return (
     <header className="header">
       <div className="header-logo" onClick={() => onSelectTab('tasks')} style={{ cursor: 'pointer' }}>
-        <span>FitBreak</span>
+        <span>VitaLab</span>
         <span className="header-logo-badge">FITNESS RPG</span>
       </div>
 
@@ -38,7 +39,7 @@ const Header = ({ user, onLogout, activeTab, onSelectTab }) => {
 
       <div className="header-stats">
         <div className="header-coin-badge" title="Your current coins">
-          <span>🪙</span>
+          <CoinIcon size={18} />
           <span>{coins.toLocaleString()}</span>
         </div>
         <LogOut onLogoutSuccess={onLogout} />
