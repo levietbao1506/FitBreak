@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { ShieldAlert } from 'lucide-react';
-import { useLanguage } from '../language';
+import { useLanguage } from '../useLanguage.js';
 import '../style/medicalDisclaimer.css';
 
 export const AI_HEALTH_CONSENT_KEY = 'ai_health_consent_v1';

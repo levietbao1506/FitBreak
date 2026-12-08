@@ -1,6 +1,6 @@
 import React from 'react';
 import { AlertTriangle } from 'lucide-react';
-import { useLanguage } from '../language';
+import { useLanguage } from '../useLanguage.js';
 import '../style/medicalDisclaimer.css';
 
 const DisclaimerBanner = ({

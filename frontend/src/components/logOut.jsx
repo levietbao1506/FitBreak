@@ -1,7 +1,7 @@
 import { apiFetch, getToken } from '../apiFetch';
 import { API_BASE_URL } from '../config';
 import { useState } from 'react';
-import { useLanguage } from '../language';
+import { useLanguage } from '../useLanguage.js';
 import "../style/logOut.css";
 
 const LogOut = ({ onLogoutSuccess }) => {

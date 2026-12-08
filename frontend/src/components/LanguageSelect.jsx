@@ -1,5 +1,5 @@
 import React from 'react';
-import { useLanguage } from '../language';
+import { useLanguage } from '../useLanguage.js';
 import '../style/languageSelect.css';
 
 const LanguageSelect = ({ variant = 'inline' }) => {

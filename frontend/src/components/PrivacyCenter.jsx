@@ -11,7 +11,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { API_BASE_URL } from '../config';
-import { useLanguage } from '../language';
+import { useLanguage } from '../useLanguage.js';
 import '../style/privacyCenter.css';
 
 const PrivacyCenter = ({ onAccountDeleted, onHealthDataCleared }) => {

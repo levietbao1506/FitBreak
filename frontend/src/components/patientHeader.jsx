@@ -3,7 +3,7 @@ import LogOut from './logOut';
 import CoinIcon from './CoinIcon';
 import LanguageSelect from './LanguageSelect';
 import { HelpCircle } from 'lucide-react';
-import { useLanguage } from '../language';
+import { useLanguage } from '../useLanguage.js';
 import '../style/patientHeader.css';
 
 /**

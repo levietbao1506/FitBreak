@@ -1,13 +1,7 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { LanguageContext } from './useLanguage.js';
 
-export const LANG_STORAGE_KEY = 'fitbreak_lang';
-
-const LanguageContext = createContext({
-  lang: 'vi',
-  setLang: () => {},
-  toggleLang: () => {},
-  t: (vi) => vi,
-});
+const LANG_STORAGE_KEY = 'fitbreak_lang';
 
 const getInitialLang = () => {
   try {
@@ -50,5 +44,3 @@ export const LanguageProvider = ({ children }) => {
     </LanguageContext.Provider>
   );
 };
-
-export const useLanguage = () => useContext(LanguageContext);
